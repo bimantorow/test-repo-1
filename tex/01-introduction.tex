@@ -1,0 +1,87 @@
+\section{Pendahuluan}
+
+Pada bab ini, akan dijelaskan tentang latar belakang dan permasalahan yang diselesaikan pada penelitian ini.
+
+\subsection{Latar Belakang}
+
+\textit{Large language models} (LLM) telah berkembang pesat dalam beberapa tahun terakhir dan menunjukkan kinerja yang tinggi pada berbagai tolok ukur pemahaman bahasa, generasi kode, dan pemecahan masalah.
+Model-model ini mampu menyelesaikan tugas baru melalui demonstrasi dalam konteks (\textit{in-context demonstrations}) tanpa memerlukan \textit{fine-tuning tambahan}, sebuah kemampuan yang dicapai melalui teknik \textit{few-shot prompting} \cite{brown_language_2020}.
+Selain itu, teknik \textit{prompting} yang menyertakan langkah-langkah penalaran di dalamnya, yang biasa disebut dengan \textit{chain-of-thought prompting}, dapat meningkatkan kinerja secara signifikan pada persoalan yang membutuhkan penalaran bertingkat.
+Perkembangan ini telah membantu mendorong LLM menjadi komponen inti dari sistem agen yang dapat berinteraksi dengan alat dan mengamati keluarannya untuk menyempurnakan aksi yang diambilnya secara iteratif.
+
+Sistem agen yang dilengkapi dengan alat ini telah menarik berbagai perhatian dari peneliti maupun praktisi di bidang keamanan siber.
+Survei terkini menunjukkan bahwa penggunaan LLM dalam beragam area keamanan siber telah meningkat \cite{silva_survey_2024}.
+Secara bersamaan, studi empiris juga telah dilakukan untuk mengevaluasi kinerja LLM dalam konteks keamanan ofensif, khususnya pada kompetisi \textit{Capture the Flag} (CTF) \cite{shao_empirical_2024}.
+
+CTF banyak digunakan sebagai sarana pendidikan sekaligus asesmen keterampilan keamanan siber \cite{meinsma_effectiveness_2022}.
+Dalam CTF bergaya \textit{Jeopardy}, peserta menyelesaikan tantangan dari berbagai kategori, seperti kriptografi, eksploitasi web, rekayasa balik (\textit{reverse engineering}), forensik, dan eksploitasi biner (yang sering disebut sebagai pwn).
+Kompetisi semacam ini menyediakan lingkungan rentan yang dirancang untuk meniru permasalahan keamanan di dunia nyata.
+Dari perspektif penelitian otomasi, CTF juga menjadi tolok ukur yang bermanfaat untuk menilai kapabilitas sistem otonom.
+
+Di antara kategori-kategori CTF, eksploitasi biner seringkali dianggap sebagai salah satu kategori yang paling menuntut secara teknis.
+Tantangan eksploitasi biner mengharuskan peserta mengidentifikasi dan menganalisis kerentanan memori tingkat rendah pada sebuah \textit{executable}, melakukan rekayasa balik terhadap logika program, serta menyusun kode eksploitasi yang memanipulasi \textit{state} dari program guna memicu perilaku yang tidak diinginkan \cite{nelson_pwn_2024}.
+Berbeda dengan kategori lain yang solusinya mungkin dapat diperoleh melalui analisis statis, penyelesaian tantangan pwn sering kali menuntut keterlibatan langsung dengan kondisi memori yang dinamis.
+Hal ini mencakup pemahaman terhadap tata letak \textit{stack} dan \textit{heap}, pengamatan terhadap alur kontrol, serta validasi eksploitasi melalui proses \textit{debugging}.
+
+Penelitian terdahulu telah menunjukkan bahwa LLM dapat membantu dalam penyelesaian tantangan keamanan ofensif, tetapi juga masih memiliki keterbatasan.
+Shao dkk. mengevaluasi LLM pada tantangan CTF dengan alur \textit{human-in-the-loop} dan \textit{fully automated}, dan menunjukkan bahwa LLM dapat mencapai performa yang cukup bersaing pada beberapa kategori \cite{shao_empirical_2024}.
+Namun, masih terdapat isu signifikan ketika sistem sepenuhnya mengandalkan LLM tanpa intervensi manusia.
+Temuan ini penting karena menegaskan bahwa otomasi semata belum cukup, tetapi kualitas penggunaan \textit{tool}, observasi lingkungan, dan alur umpan balik juga sangat menentukan.
+
+PwnGPT merupakan salah satu karya yang paling dekat dengan topik penelitian ini karena secara khusus berfokus pada \textit{automatic exploit generation} untuk tantangan pwn \cite{peng_pwngpt_2025}.
+PwnGPT membagi alur kerja ke dalam tiga modul utama, yaitu analisis, generasi, dan verifikasi.
+Pada PwnGPT, modul analisisnya telah menggunakan pendekatan yang lebih komprehensif dibandingkan sekadar memberikan hasil dekompilasi mentah kepada LLM.
+PwnGPT telah menggabungkan analisis statis dengan LLM untuk mengekstrak informasi penting serta menyederhanakan tantangan menjadi masukan yang lebih terstruktur bagi tahap generasi eksploitasi.
+Hal ini menunjukkan bahwa kualitas tahap analisis awal berpengaruh langsung terhadap kualitas eksploitasi yang dihasilkan.
+
+Walaupun demikian, masih terdapat aspek yang dapat dikembangkan.
+Pada PwnGPT, hasil dekompilasi belum melalui proses perbaikan untuk meningkatkan keterbacaan \textit{pseudocode}.
+Karena itu, \textit{pseudocode} yang digunakan pada tahap analisis masih relatif dekat dengan keluaran awal \textit{decompiler}.
+Penyempurnaan hasil dekompilasi semacam ini penting karena berpotensi membantu model memahami struktur program dengan lebih baik sehingga kerentanan dapat ditemukan dengan lebih mudah dan lebih akurat.
+
+Penelitian yang lebih baru, yaitu CRAKEN, mencoba mendekati topik ini dari arah yang berbeda, yakni dengan mengusulkan agen LLM berbasis pengetahuan (\textit{knowledge-based execution}).
+CRAKEN memanfaatkan sistem \textit{retrieval-augmented generation} (RAG) pada \textit{database writeups} CTF untuk merencanakan strategi eksploitasi.
+Meskipun CRAKEN menunjukkan peningkatan kinerja, pendekatan ini masih sangat bergantung pada ekstraksi pengetahuan secara statis.
+Sistem yang ada saat ini tidak benar-benar mengetahui dan memanfaatkan kondisi memori aktual saat \textit{binary} dieksekusi.
+Interaksi \textit{debugger} yang mendalam umumnya tidak dijadikan mekanisme inti untuk penalaran iteratif sehingga agen tidak bisa melakukan analisis dinamis untuk menginspeksi memori, register, atau aliran kontrol ketika payload gagal.
+
+Oleh karena itu, diperlukan sebuah pendekatan baru yang menggabungkan rekayasa balik interaktif, di mana dekompilasi adalah proses iteratif untuk memperbaiki keterbacaan, dan \textit{debugging} dinamis untuk memberikan umpan balik langsung mengenai kondisi memori ke dalam satu alur kerja yang digerakkan oleh agen.
+
+\subsection{Permasalahan}
+Latar belakang tersebut menunjukkan bahwa otomatisasi penyelesaian tantangan pwn masih menghadapi dua persoalan mendasar.
+Pertama, kualitas hasil dekompilasi yang digunakan oleh agen belum selalu memadai untuk menunjang analisis kerentanan secara akurat, khususnya apabila keluaran \textit{decompiler} masih mentah dan belum disempurnakan.
+Kedua, banyak pendekatan berbasis LLM masih belum memiliki akses yang memadai terhadap kondisi memori ketika \textit{binary} dijalankan sehingga proses analisis dan penyempurnaan eksploitasi belum didukung oleh analisis dinamis yang kuat.
+
+Berdasarkan kondisi tersebut, penelitian ini memfokuskan pembahasan pada perumusan agen yang dapat meningkatkan kualitas analisis \textit{reverse engineering} sekaligus memanfaatkan observasi \textit{runtime} secara lebih langsung dalam proses pengembangan eksploitasi.
+
+\subsubsection{Definisi Permasalahan.}
+Berikut ini adalah rumusan permasalahan dari penelitian yang dilakukan:
+\begin{enumerate}
+    \item Bagaimana cara mengatasi keterbatasan sistem seperti PwnGPT yang masih menggunakan hasil dekompilasi mentah dari Ghidra tanpa adanya proses penyempurnaan keterbacaan kode oleh agen?
+    \item Bagaimana cara mengintegrasikan kemampuan analisis dinamis ke dalam agen LLM agar sistem dapat mengetahui dan memanfaatkan kondisi memori aktual saat menjalankan program?
+    \item Apakah penyempurnaan keterbacaan dekompilasi meningkatkan kinerja agen?
+    \item Apakah integrasi analisis dinamis meningkatkan kinerja agen?
+\end{enumerate}
+
+\subsubsection{Batasan Permasalahan.} Berikut ini adalah asumsi yang digunakan sebagai batasan penelitian ini:
+\begin{enumerate}
+    \item Penelitian difokuskan pada tantangan CTF bergaya \textit{Jeopardy} yang berada pada kategori eksploitasi biner atau pwn.
+    \item Target program \textit{binary} yang dieksploitasi terbatas pada lingkungan arsitektur Linux x86-64.
+    \item Alat bantu \textit{decompiler} dan \textit{debugging} yang diintegrasikan ke dalam alur kerja agen LLM dibatasi pada penggunaan Ghidra dan GNU Debugger (GDB).
+    \item Evaluasi penelitian difokuskan pada keberhasilan agen dalam penyusunan eksploitasi pada tantangan yang dipilih.
+\end{enumerate}
+
+\subsection{Tujuan Penelitian}
+Berikut ini adalah tujuan penelitian yang dilakukan:
+\begin{enumerate}
+    \item Mengembangkan agen LLM yang mampu memproses dan menyempurnakan hasil dekompilasi dari Ghidra secara iteratif untuk meningkatkan keterbacaan kode saat mencari titik kerentanan.
+    \item Membangun alur kerja agen LLM yang terintegrasi erat dengan alat \textit{debugging} untuk melakukan analisis dinamis dan menginspeksi kondisi memori serta alur kontrol secara aktual saat program dieksekusi.
+    \item Mengevaluasi efektivitas agen LLM tersebut dalam menyelesaikan tantangan eksploitasi biner bila dibandingkan dengan pendekatan statis.
+\end{enumerate}
+
+\subsection{Manfaat Penelitian}
+Berikut ini adalah manfaat penelitian yang dilakukan:
+\begin{enumerate}
+    \item Memberikan usulan kerangka kerja baru bagi akademisi dan praktisi keamanan siber dalam mengembangkan sistem otomatisasi eksploitasi biner yang lebih sadar konteks \textit{runtime}.
+    \item Memberikan prototipe sistem agen otonom yang dapat mempercepat analisis kerentanan, serta membantu praktisi dan sarana edukasi untuk lebih memahami perilaku eksploitasi pada level memori.
+\end{enumerate}

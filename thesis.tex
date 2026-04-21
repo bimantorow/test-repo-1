@@ -1,0 +1,26 @@
+\documentclass[Afour,sageh,times]{sagej}
+
+\usepackage[T1]{fontenc}
+\usepackage[indonesian,english]{babel}
+\selectlanguage{indonesian}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{moreverb,url}
+\usepackage[colorlinks,bookmarksopen,bookmarksnumbered,citecolor=red,urlcolor=red]{hyperref}
+
+\def\volumeyear{2026}
+
+\begin{document}
+
+\input{tex/frontmatter.tex}
+\input{tex/00-abstract.tex}
+
+\maketitle
+
+\input{tex/01-introduction.tex}
+% \input{tex/credits.tex}
+
+\bibliographystyle{SageH}
+\bibliography{refs}
+
+\end{document}
