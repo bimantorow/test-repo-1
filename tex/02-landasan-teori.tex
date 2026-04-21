@@ -50,7 +50,7 @@ agar semantik program tidak berubah.
 Analisis kerentanan menuntut penalaran terhadap aliran data, mitigasi, dan
 primitif eksploitasi.
 Eksploitasi menuntut interaksi runtime, validasi offset, dan iterasi pada
-skrip \texttt{solve.py}.
+skrip eksploitasi.
 Jika semua pekerjaan tersebut diberikan kepada satu agen umum, konteks dan
 permukaan alat menjadi besar sehingga risiko distraksi, pengulangan kerja,
 dan klaim tanpa bukti meningkat.
@@ -73,7 +73,7 @@ Hipotesis seperti ``payload mencapai saved RIP'', ``alamat libc sudah benar'',
 atau ``skrip eksploitasi memperoleh flag'' tidak dapat dibuktikan hanya dari
 teks yang dihasilkan LLM.
 Hipotesis tersebut harus diuji melalui proses target, GDB, atau eksekusi
-\texttt{solve.py}.
+skrip eksploitasi.
 Oleh sebab itu, rancangan penelitian ini menempatkan keluaran alat sebagai
 dasar keputusan, sedangkan penjelasan agen harus konsisten dengan artefak dan
 observasi yang benar-benar dihasilkan.
@@ -93,8 +93,8 @@ sebagai client yang menemukan alat tersebut dan memanggilnya saat diperlukan.
 MCP penting untuk penelitian ini karena alat pwn memiliki antarmuka yang
 kompleks.
 IDA Pro, misalnya, tidak cukup diekspos sebagai satu perintah; agen perlu
-melakukan dekompilasi, disassembly, navigasi fungsi, pencarian xref, rename,
-penerapan tipe, dan ekspor callgraph.
+melakukan dekompilasi, disassembly, navigasi fungsi, pencarian relasi kode,
+penggantian nama, penerapan tipe, dan ekspor graf panggilan fungsi.
 GDB juga membutuhkan operasi bertahap seperti memulai sesi, memasang
 \textit{breakpoint}, menjalankan program, membaca register, dan menghentikan
 sesi.

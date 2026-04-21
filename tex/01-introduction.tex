@@ -82,6 +82,19 @@ Namun, PwnGPT tidak merancang tahap agen yang secara khusus memperbaiki
 keterbacaan dekompilasi di basis data \textit{decompiler} sebelum analisis
 kerentanan dilakukan.
 
+Kesenjangan praktis lain muncul pada otomasi alur rekayasa balik yang
+melibatkan LLM.
+Pada alur manual, peneliti atau pemain CTF dapat membuka \textit{binary} di
+IDA Pro, memilih pseudocode yang dianggap relevan, menyalinnya ke percakapan
+LLM, lalu mengulangi proses tersebut ketika konteks baru dibutuhkan.
+Alur seperti ini bergantung pada kurasi manusia, sulit direproduksi secara
+konsisten, dan memutus hubungan antara penalaran LLM dengan keadaan basis data
+IDA Pro.
+Penelitian ini memandang integrasi langsung IDA Pro MCP sebagai kontribusi
+otomasi: agen dapat mengambil hasil dekompilasi, memperbaiki nama, tipe, dan
+komentar, lalu mengekspor artefak rekayasa balik yang digunakan tahap
+berikutnya tanpa siklus \textit{copy-paste} manual.
+
 Kesenjangan berikutnya adalah penggunaan bukti \textit{runtime} dalam
 penalaran eksploitasi.
 PwnGPT memang memiliki modul verifikasi yang menjalankan eksploitasi dan
@@ -103,7 +116,7 @@ kerentanan dan rantai serangan, sedangkan agen ketiga memvalidasi hipotesis
 dengan proses target, GDB, dan skrip eksploitasi.
 Dengan pembagian ini, setiap keputusan utama dapat dikaitkan dengan sumber
 bukti yang jelas: kondisi IDA Pro, laporan kerentanan, keluaran \textit{probe},
-observasi GDB, dan hasil eksekusi \texttt{solve.py}.
+observasi GDB, dan hasil eksekusi skrip eksploitasi.
 
 \subsection{Rumusan Masalah}
 
@@ -132,6 +145,7 @@ Penelitian ini dibatasi oleh ruang lingkup berikut:
 Tujuan penelitian ini adalah sebagai berikut:
 \begin{enumerate}
     \item Mengembangkan alur multi-agen berbasis CAI untuk menyelesaikan tantangan pwn secara bertahap dan terstruktur.
+    \item Mengotomatiskan alur rekayasa balik awal dari lokasi \textit{binary} menjadi artefak dekompilasi, graf panggilan fungsi, dan ringkasan artefak yang dapat digunakan agen berikutnya.
     \item Mengembangkan tahap perbaikan keterbacaan dekompilasi yang memanfaatkan IDA Pro MCP untuk memperbaiki nama, tipe, komentar, dan ringkasan semantik fungsi tanpa mengubah perilaku program.
     \item Mengembangkan tahap eksploitasi yang menggunakan observasi runtime, GDB MCP, dan skrip pwntools untuk memvalidasi atau menolak hipotesis eksploitasi.
     \item Mengevaluasi pengaruh perbaikan dekompilasi dan analisis dinamis terhadap keberhasilan agen dalam menyelesaikan tantangan pwn.
@@ -142,6 +156,7 @@ Tujuan penelitian ini adalah sebagai berikut:
 Manfaat yang diharapkan dari penelitian ini adalah sebagai berikut:
 \begin{enumerate}
     \item Memberikan rancangan sistem agen pwn yang lebih mudah diaudit karena setiap tahap menghasilkan artefak terstruktur.
+    \item Mengurangi pekerjaan manual pada fase rekayasa balik awal karena pengguna cukup memberikan lokasi \textit{binary}, sedangkan sistem mengambil, memperbaiki, dan mengekspor artefak dekompilasi melalui IDA Pro MCP.
     \item Memberikan contoh integrasi praktis antara CAI, IDA Pro MCP, GDB MCP, dan pwntools untuk otomasi eksploitasi biner pada lingkungan CTF.
     \item Memberikan dasar evaluasi bagi penelitian lanjutan tentang pengaruh kualitas dekompilasi dan observasi runtime terhadap kemampuan agen LLM dalam eksploitasi biner.
 \end{enumerate}
@@ -151,6 +166,7 @@ Manfaat yang diharapkan dari penelitian ini adalah sebagai berikut:
 Kontribusi utama penelitian ini adalah sebagai berikut:
 \begin{enumerate}
     \item Rancangan pipeline pwn tiga tahap di atas CAI yang memisahkan perbaikan dekompilasi, analisis kerentanan, dan eksploitasi runtime ke dalam agen spesialis.
+    \item Otomasi alur dari lokasi \textit{binary} menjadi artefak rekayasa balik terstruktur sehingga pengguna tidak perlu menyalin pseudocode IDA Pro secara manual ke LLM.
     \item Kontrak artefak antar tahap yang membuat hasil agen dapat diperiksa oleh manusia dan digunakan ulang oleh agen berikutnya.
     \item Integrasi IDA Pro MCP dan GDB MCP sebagai permukaan alat terstruktur untuk menggabungkan rekayasa balik statis dengan validasi runtime.
     \item Rancangan evaluasi yang secara eksplisit menguji pengaruh perbaikan keterbacaan dekompilasi dan analisis dinamis terhadap keberhasilan penyelesaian pwn.

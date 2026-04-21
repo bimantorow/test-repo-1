@@ -12,6 +12,10 @@ sistem multi-agen khusus pwn di atas Cybersecurity AI (CAI). Sistem
 yang diusulkan membagi pekerjaan menjadi tiga tahap: agen perbaikan
 keterbacaan dekompilasi IDA Pro, agen analisis kerentanan dan rantai
 serangan, serta agen eksploitasi dan \textit{debugging} berbasis GDB.
+Selain pembagian agen, sistem ini mengotomatiskan alur rekayasa balik
+awal: pengguna memberikan lokasi \textit{binary}, lalu pipeline menggunakan
+IDA Pro MCP untuk memperoleh dan memperbaiki dekompilasi serta mengekspor
+artefak rekayasa balik tanpa proses manual menyalin pseudocode ke LLM.
 Integrasi alat dilakukan melalui \textit{Model Context Protocol} (MCP)
 dan alat runtime khusus sehingga setiap tahap dapat menghasilkan
 artefak terstruktur yang menjadi masukan tahap berikutnya. Kontribusi
