@@ -1,4 +1,3 @@
-# LaTeX build output
 *.aux
 *.bbl
 *.bcf
@@ -15,3 +14,7 @@
 *.nav
 *.snm
 *.vrb
+/build/
+/thesis.pdf
+
+DEV_NOTES.md

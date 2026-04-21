@@ -1,0 +1,127 @@
+\section{Landasan Teori}
+
+Bagian ini menjelaskan konsep dasar yang diperlukan untuk memahami sistem
+yang dikembangkan pada penelitian ini.
+Pembahasan mencakup agen AI, sistem multi-agen, pemanggilan alat,
+\textit{Model Context Protocol} (MCP), dan karakteristik eksploitasi biner.
+
+\subsection{Agen AI}
+
+Dalam kecerdasan buatan, agen dapat dipahami sebagai sistem yang mengamati
+lingkungan melalui sensor dan bertindak terhadap lingkungan melalui aktuator
+untuk mencapai tujuan tertentu \cite{russell_artificial_2021}.
+Definisi ini penting karena agen tidak hanya dipandang sebagai model bahasa,
+tetapi sebagai sistem yang berada dalam suatu lingkungan kerja.
+Dalam konteks keamanan siber, lingkungan tersebut dapat berupa berkas
+\textit{binary}, sistem operasi, proses yang sedang berjalan, jaringan, atau
+alat analisis seperti \textit{decompiler} dan \textit{debugger}.
+Sensor agen berupa masukan teks, keluaran perintah, hasil dekompilasi,
+register, memori, dan artefak kerja; sedangkan aktuator agen berupa
+pemanggilan alat, eksekusi perintah, penulisan berkas, atau interaksi dengan
+proses target.
+
+Agen berbasis LLM biasanya bekerja secara iteratif.
+Model menghasilkan rencana atau aksi, aksi tersebut dijalankan oleh alat,
+dan hasil alat dikembalikan sebagai observasi untuk menentukan langkah
+berikutnya.
+Pola ini sejalan dengan ReAct, yaitu pendekatan yang menggabungkan penalaran
+dan aksi sehingga model dapat menggunakan observasi lingkungan untuk
+memperbaiki proses pemecahan masalah \cite{yao_react_2023}.
+Dalam penelitian ini, pola tersebut digunakan ketika agen membaca artefak
+rekayasa balik, memanggil alat IDA Pro atau GDB, menjalankan kandidat
+eksploitasi, lalu memperbaiki hipotesis berdasarkan bukti yang diperoleh.
+
+\subsection{Sistem Multi-Agen}
+
+Sistem multi-agen memecah pekerjaan ke beberapa agen yang memiliki peran,
+konteks, alat, dan keluaran berbeda.
+Secara konseptual, pola agen dapat dinyatakan sebagai kombinasi dari himpunan
+agen, mekanisme delegasi, mekanisme keputusan, protokol komunikasi, dan model
+eksekusi.
+Formulasi ini sesuai dengan definisi pola agen pada CAI, yang memandang
+\textit{agentic pattern} sebagai struktur yang mengatur organisasi,
+koordinasi, komunikasi, pengambilan keputusan, dan delegasi antar agen
+\cite{aliasrobotics_cai_2025}.
+
+Pembagian peran diperlukan karena penyelesaian pwn terdiri dari pekerjaan
+yang berbeda sifatnya.
+Perbaikan dekompilasi menuntut kemampuan rekayasa balik dan kehati-hatian
+agar semantik program tidak berubah.
+Analisis kerentanan menuntut penalaran terhadap aliran data, mitigasi, dan
+primitif eksploitasi.
+Eksploitasi menuntut interaksi runtime, validasi offset, dan iterasi pada
+skrip \texttt{solve.py}.
+Jika semua pekerjaan tersebut diberikan kepada satu agen umum, konteks dan
+permukaan alat menjadi besar sehingga risiko distraksi, pengulangan kerja,
+dan klaim tanpa bukti meningkat.
+Karena itu, penelitian ini menggunakan agen spesialis dengan batas tugas yang
+jelas.
+
+\subsection{Pemanggilan Alat}
+
+Pemanggilan alat (\textit{tool calling}) adalah mekanisme yang memungkinkan
+LLM menggunakan fungsi eksternal dengan skema argumen yang terstruktur.
+Alih-alih hanya menghasilkan saran dalam bahasa alami, agen dapat membaca
+berkas, mengeksekusi perintah, menjalankan kode, mengakses \textit{decompiler},
+atau mengendalikan \textit{debugger}.
+Hasil alat kemudian menjadi observasi yang harus ditafsirkan oleh agen
+sebelum mengambil langkah berikutnya.
+
+Dalam pwn, pemanggilan alat bukan sekadar fitur tambahan, melainkan sumber
+bukti utama.
+Hipotesis seperti ``payload mencapai saved RIP'', ``alamat libc sudah benar'',
+atau ``skrip eksploitasi memperoleh flag'' tidak dapat dibuktikan hanya dari
+teks yang dihasilkan LLM.
+Hipotesis tersebut harus diuji melalui proses target, GDB, atau eksekusi
+\texttt{solve.py}.
+Oleh sebab itu, rancangan penelitian ini menempatkan keluaran alat sebagai
+dasar keputusan, sedangkan penjelasan agen harus konsisten dengan artefak dan
+observasi yang benar-benar dihasilkan.
+
+\subsection{Model Context Protocol}
+
+\textit{Model Context Protocol} (MCP) adalah standar terbuka untuk
+menghubungkan aplikasi AI dengan sistem eksternal seperti sumber data, alat,
+dan alur kerja \cite{model_context_protocol_2026}.
+Anthropic memperkenalkan MCP sebagai standar untuk membuat koneksi dua arah
+antara alat berbasis AI dan sumber data melalui MCP server dan MCP client
+\cite{anthropic_mcp_2024}.
+Dalam arsitektur ini, MCP server mengekspos kapabilitas eksternal sebagai
+daftar alat beserta skema argumennya, sedangkan aplikasi agen bertindak
+sebagai client yang menemukan alat tersebut dan memanggilnya saat diperlukan.
+
+MCP penting untuk penelitian ini karena alat pwn memiliki antarmuka yang
+kompleks.
+IDA Pro, misalnya, tidak cukup diekspos sebagai satu perintah; agen perlu
+melakukan dekompilasi, disassembly, navigasi fungsi, pencarian xref, rename,
+penerapan tipe, dan ekspor callgraph.
+GDB juga membutuhkan operasi bertahap seperti memulai sesi, memasang
+\textit{breakpoint}, menjalankan program, membaca register, dan menghentikan
+sesi.
+Dokumentasi OpenAI Agents SDK menunjukkan bahwa integrasi MCP pada agen
+umumnya bekerja dengan mengambil daftar alat dari server dan memanggil alat
+tersebut ketika model memilihnya \cite{openai_agents_mcp_2026}.
+Dengan demikian, MCP menjadi lapisan standar yang mengubah IDA Pro dan GDB
+menjadi permukaan alat terstruktur bagi agen.
+
+\subsection{Eksploitasi Biner pada CTF}
+
+Eksploitasi biner atau pwn adalah kategori CTF yang menuntut peserta
+mengambil kendali terhadap perilaku program melalui kerentanan tingkat
+rendah.
+Kerentanan yang umum muncul meliputi \textit{stack overflow},
+\textit{format string}, \textit{use-after-free}, \textit{heap overflow}, dan
+\textit{integer overflow} \cite{peng_pwngpt_2025}.
+Keberhasilan eksploitasi dipengaruhi oleh mitigasi seperti NX, PIE, RELRO,
+stack canary, serta kebijakan seccomp.
+Akibatnya, agen pwn harus mampu menghubungkan bukti dari dekompilasi,
+mitigasi, dan eksekusi runtime untuk memilih strategi eksploitasi yang masuk
+akal.
+
+Pwn juga memiliki sifat evaluatif yang jelas: sebuah solusi dianggap berhasil
+jika eksploitasi benar-benar menghasilkan flag.
+Sifat ini membuat pwn cocok untuk mengevaluasi agen otonom, tetapi juga
+membuat klaim keberhasilan harus dibatasi secara ketat.
+Dalam penelitian ini, status berhasil hanya dapat diberikan jika skrip
+eksploitasi kanonik benar-benar dijalankan dan flag ditulis ke artefak keluaran
+yang telah ditentukan.

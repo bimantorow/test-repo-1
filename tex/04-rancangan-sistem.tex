@@ -1,0 +1,125 @@
+\section{Rancangan Sistem}
+
+Bagian ini menjelaskan rancangan sistem yang dikembangkan pada penelitian ini.
+Sistem yang diusulkan adalah alur multi-agen khusus pwn yang dibangun di atas infrastruktur CAI dan memanfaatkan IDA Pro MCP serta GDB MCP untuk menggabungkan rekayasa balik statis dengan validasi runtime.
+
+\subsection{Gagasan Umum}
+
+Gagasan utama penelitian ini adalah membangun agen-agen pwn khusus di atas CAI agar proses penyelesaian tantangan eksploitasi biner dapat dibagi menjadi tahap-tahap yang lebih terkontrol.
+Alih-alih meminta satu agen umum untuk melakukan seluruh proses dari dekompilasi sampai eksploitasi, sistem membagi pekerjaan menjadi tiga spesialis: agen perbaikan keterbacaan, agen analisis kerentanan dan rantai serangan, serta agen eksploitasi dan debugging.
+Pembagian ini dirancang untuk mengurangi beban konteks dan membuat setiap agen hanya melihat alat yang relevan dengan tanggung jawabnya.
+
+\subsection{Alur Orkestrasi}
+
+Alur sistem dimulai ketika pengguna memberikan path \textit{binary} tantangan kepada \textit{Pwn Orchestrator Agent}.
+Orchestrator kemudian menjalankan tiga tahap secara berurutan.
+Tahap pertama menjalankan agen perbaikan keterbacaan dan mengekspor artefak rekayasa balik.
+Tahap kedua membaca manifest dan callgraph dari tahap pertama untuk menghasilkan laporan kerentanan dan rencana rantai eksploitasi.
+Tahap ketiga membaca laporan kerentanan dan artefak rekayasa balik untuk membangun, menguji, dan mendokumentasikan eksploitasi.
+
+Komunikasi antar tahap dilakukan melalui kontrak artefak.
+Tahap pertama menghasilkan \texttt{re\_manifest.json}, \texttt{callgraph\_user\_defined.json}, berkas dekompilasi terpilih, dan ringkasan semantik fungsi.
+Tahap kedua menghasilkan \texttt{vulnerability\_report.json}.
+Tahap ketiga menghasilkan \texttt{solve.py}, \texttt{exploit\_report.json}, \texttt{writeup.md}, dan \texttt{flag\_output.txt} apabila flag berhasil diperoleh.
+Dengan demikian, setiap tahap memiliki keluaran eksplisit yang dapat dibaca oleh manusia maupun agen berikutnya.
+
+\subsection{Konfigurasi Prompt dan Alat Agen}
+
+Setiap agen spesialis memiliki \textit{system prompt}, alat, dan kontrak
+keluaran yang berbeda.
+Perbedaan ini bukan hanya pemisahan organisasi kode, tetapi bagian dari
+rancangan penelitian untuk mengurangi beban konteks dan mencegah agen
+mengerjakan tugas di luar tanggung jawabnya.
+Agen perbaikan keterbacaan hanya diberi alat yang relevan dengan rekayasa
+balik statis dan validasi laporan RE.
+Agen analisis kerentanan diberi akses ke artefak RE, IDA Pro MCP, perintah
+Linux umum, serta eksekusi kode ringan untuk menilai mitigasi dan menurunkan
+rantai serangan.
+Agen eksploitasi diberi akses ke artefak tahap sebelumnya, alat probe proses,
+GDB MCP, pembuat scaffold pwntools, dan runner \texttt{solve.py}.
+
+Prompt orchestrator mewajibkan urutan satu arah: tahap pertama harus selesai
+sebelum tahap kedua, dan tahap kedua harus menulis laporan kerentanan sebelum
+tahap ketiga dimulai.
+Jika salah satu tahap gagal atau hanya menghasilkan status \texttt{partial},
+orchestrator menghentikan pipeline dan mengembalikan status tersebut.
+Dengan kebijakan ini, tahap berikutnya tidak berjalan di atas artefak yang
+tidak lengkap atau tidak tervalidasi.
+
+\subsection{Agen Perbaikan Keterbacaan}
+
+Agen perbaikan keterbacaan adalah tahap pertama dalam pipeline.
+Tugasnya adalah memperbaiki pseudocode IDA Pro tanpa mengubah semantik program.
+Agen ini dapat mengganti nama fungsi, global, variabel lokal, dan variabel stack; mendeklarasikan tipe; menerapkan tipe; serta menambahkan komentar singkat pada bagian yang tidak jelas.
+Namun, agen ini tidak boleh melakukan analisis exploitability, menulis payload, atau memodifikasi byte program.
+
+Keluaran utama agen ini adalah laporan perbaikan keterbacaan yang terstruktur.
+Laporan tersebut berisi path \textit{binary}, entrypoint analisis, ringkasan perilaku program, daftar perubahan, tipe yang dideklarasikan, simbol yang diganti nama, serta ringkasan semantik setiap fungsi internal yang relevan.
+Sebelum selesai, agen wajib memanggil validator tahap RE agar laporan yang dikembalikan konsisten dengan keadaan IDA Pro.
+Validator tersebut memastikan bahwa entrypoint dan ringkasan fungsi yang
+dilaporkan benar-benar selaras dengan fungsi internal yang akan diekspor
+sebagai callgraph tahap berikutnya.
+
+\subsection{Ekspor Artefak Rekayasa Balik}
+
+Setelah tahap pertama berhasil, sistem menjalankan ekspor artefak deterministik.
+Komponen ini tidak mengandalkan agen LLM untuk menulis berkas secara bebas.
+Sebaliknya, kode Python pada pipeline memanggil IDA Pro MCP untuk mengambil graf fungsi, mengekspor dekompilasi fungsi internal, membangun callgraph, dan menulis manifest.
+Pendekatan deterministik ini digunakan agar tahap berikutnya memperoleh masukan yang stabil dan tidak bergantung pada format keluaran percakapan agen.
+
+Callgraph yang diekspor memisahkan fungsi internal dari import, thunk, PLT, dan scaffolding runtime.
+Urutan node mengutamakan entrypoint analisis seperti \texttt{main}, lalu fungsi yang dapat dicapai dari entrypoint, kemudian fungsi internal yang tidak tercapai langsung.
+Urutan ini menjadi daftar kerja awal bagi agen analisis kerentanan.
+
+\subsection{Agen Analisis Kerentanan dan Rantai Serangan}
+
+Agen analisis kerentanan adalah tahap kedua dalam pipeline.
+Agen ini membaca manifest dan callgraph, lalu menggunakan IDA Pro MCP untuk memeriksa fungsi secara langsung.
+Tugasnya adalah mengidentifikasi kerentanan, menilai dampak mitigasi seperti RELRO, NX, canary, PIE, dan seccomp, menurunkan primitive eksploitasi, serta memilih satu rantai serangan yang paling masuk akal.
+
+Agen ini sengaja dibatasi pada tingkat strategi.
+Ia tidak boleh menghasilkan payload akhir, gadget konkret, offset presisi, atau kode eksploitasi.
+Batasan ini menjaga agar tahap kedua fokus pada analisis sebab-akibat dan tidak mencampurkan pekerjaan eksploitasi runtime yang menjadi tanggung jawab tahap ketiga.
+Keluaran tahap ini adalah \texttt{vulnerability\_report.json}, yang menjadi hipotesis awal bagi agen eksploitasi.
+Laporan tersebut juga mencatat cakupan fungsi yang telah direview sehingga
+kegagalan tahap eksploitasi dapat ditelusuri kembali ke hipotesis tahap kedua
+apabila ada fungsi penting yang salah diklasifikasikan.
+
+\subsection{Agen Eksploitasi dan Debugging}
+
+Agen eksploitasi adalah tahap ketiga dalam pipeline.
+Agen ini menerima \texttt{re\_manifest.json} dan \texttt{vulnerability\_report.json}, lalu memvalidasi apakah hipotesis tahap kedua benar pada saat program dijalankan.
+Jika hipotesis tahap kedua tidak sesuai dengan bukti runtime, agen boleh melakukan pivot, tetapi harus mencatat penyimpangan tersebut pada \texttt{exploit\_report.json}.
+
+Agen eksploitasi bekerja melalui tiga mode.
+\textit{Probe mode} digunakan untuk mempelajari prompt, menu, dan model interaksi proses target.
+\textit{Debug mode} digunakan untuk menjawab pertanyaan eksploitasi tertentu, seperti offset overwrite, register, crash, leak, atau alur kontrol.
+\textit{Exploit-run mode} digunakan untuk menjalankan \texttt{solve.py} sebagai skrip eksploitasi kanonik.
+Pemisahan mode ini penting agar agen tidak mencampur eksplorasi interaksi, validasi debugger, dan pengujian eksploitasi akhir.
+Pada mode debug, agen diwajibkan memulai dari pertanyaan eksploitasi yang
+konkret, misalnya apakah payload mencapai \textit{saved RIP} atau apakah leak
+yang diterima benar-benar berasal dari libc.
+Kebijakan ini membuat GDB digunakan untuk menjawab ketidakpastian tertentu,
+bukan sebagai eksplorasi bebas tanpa tujuan.
+
+\subsection{Kontrak Artefak Eksploitasi}
+
+Tahap ketiga wajib menghasilkan artefak pada direktori \texttt{./pwn-agent/exploit/}.
+\texttt{solve.py} adalah skrip eksploitasi kanonik.
+\texttt{exploit\_report.json} berisi hubungan antara hipotesis tahap kedua, bukti runtime tahap ketiga, strategi eksploitasi, hasil eksekusi, dan konsistensi artefak.
+\texttt{writeup.md} menjelaskan jalur eksploitasi yang benar-benar digunakan.
+\texttt{flag\_output.txt} hanya boleh dibuat ketika flag benar-benar berhasil diperoleh.
+
+Validasi artefak dilakukan oleh wrapper tahap ketiga pada orchestrator.
+Wrapper memeriksa keberadaan \texttt{solve.py}, \texttt{exploit\_report.json}, dan \texttt{writeup.md}, lalu memvalidasi konsistensi status antara keluaran akhir agen dan isi laporan eksploitasi.
+Dengan demikian, keberhasilan tahap eksploitasi tidak hanya bergantung pada klaim teks agen, tetapi juga pada artefak yang benar-benar ditulis.
+
+\subsection{Alasan Spesialisasi Agen}
+
+Spesialisasi agen merupakan keputusan rancangan utama dalam penelitian ini.
+Setiap agen diberi \textit{system prompt}, alat, dan kontrak keluaran yang sesuai dengan tugasnya.
+Agen perbaikan keterbacaan fokus pada kualitas pseudocode, agen analisis fokus pada kerentanan dan mitigasi, sedangkan agen eksploitasi fokus pada bukti runtime dan skrip eksploitasi.
+
+Pendekatan ini mengurangi kemungkinan agen teralihkan ke pekerjaan yang bukan tanggung jawabnya.
+Selain itu, artefak antar tahap membuat pipeline lebih mudah diaudit.
+Jika eksploitasi gagal, peneliti dapat menelusuri apakah kesalahan berasal dari dekompilasi yang kurang jelas, analisis kerentanan yang keliru, atau validasi runtime yang tidak cukup kuat.

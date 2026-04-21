@@ -1,0 +1,143 @@
+\section{Infrastruktur Penelitian}
+
+Bagian ini menjelaskan infrastruktur perangkat lunak yang digunakan untuk
+membangun sistem agen pwn.
+Fokus pembahasan dibatasi pada CAI, IDA Pro MCP, GDB MCP, dan alat runtime
+yang benar-benar digunakan oleh \textit{Pwn Orchestrator Agent}.
+Agen bawaan CAI yang tidak berada pada alur tersebut tidak dianggap sebagai
+kontribusi penelitian.
+
+\subsection{Cybersecurity AI}
+
+Cybersecurity AI (CAI) adalah kerangka kerja \textit{open-source} untuk
+membangun agen keamanan siber berbasis LLM \cite{aliasrobotics_cai_2025}.
+CAI menyediakan abstraksi agen, alat, pola multi-agen, pelacakan eksekusi,
+\textit{guardrails}, dan dukungan \textit{human-in-the-loop}.
+Dalam penelitian ini, CAI digunakan sebagai infrastruktur dasar agar
+pengembangan dapat difokuskan pada rancangan agen pwn, bukan pada pembuatan
+kerangka agen dari awal.
+
+Arsitektur CAI dalam dokumentasi proyeknya dijelaskan melalui pilar utama
+\textit{Agents}, \textit{Tools}, \textit{Handoffs}, \textit{Patterns},
+\textit{Turns}, \textit{Tracing}, \textit{Guardrails}, dan HITL
+\cite{aliasrobotics_cai_2025}.
+\textit{Agents} mendefinisikan perilaku unit kerja berbasis LLM.
+\textit{Tools} memberi agen kemampuan untuk bertindak terhadap lingkungan.
+\textit{Handoffs} dan \textit{Patterns} mengatur koordinasi antar agen.
+\textit{Turns} merepresentasikan siklus interaksi sampai agen selesai
+bertindak, sedangkan \textit{Tracing} dan \textit{Guardrails} membantu
+observabilitas serta pembatasan perilaku berisiko.
+Struktur ini sesuai dengan kebutuhan penelitian karena pwn membutuhkan
+koordinasi beberapa kemampuan khusus, bukan satu percakapan monolitik.
+
+\subsection{Struktur Agen pada CAI}
+
+Pada implementasi CAI yang digunakan, sebuah agen didefinisikan sebagai
+objek yang memiliki nama, deskripsi, instruksi, model, daftar alat, daftar
+MCP server, dan keluaran terstruktur bila diperlukan.
+Instruksi agen dimuat dari berkas \textit{prompt}, sedangkan alat dapat
+berasal dari fungsi Python lokal, alat bawaan CAI, atau MCP server.
+Eksekusi agen dilakukan melalui \texttt{Runner.run}, sehingga sebuah agen
+dapat dijalankan langsung atau dibungkus sebagai alat bagi agen lain.
+
+Pola tersebut digunakan untuk membangun agen pwn khusus.
+\textit{Pwn Orchestrator Agent} tidak melakukan rekayasa balik, triase
+kerentanan, atau iterasi eksploitasi secara langsung.
+Sebaliknya, ia mengekspos tiga alat tahap:
+\texttt{run\_readability\_stage}, \texttt{run\_vulnerability\_analysis\_stage},
+dan \texttt{run\_exploit\_stage}.
+Masing-masing alat menjalankan agen spesialis dalam konteksnya sendiri,
+memvalidasi keluaran terstruktur, dan menulis artefak yang menjadi masukan
+tahap berikutnya.
+
+\subsection{Delegasi dan Handoff}
+
+CAI mendukung \textit{handoff} formal, yaitu mekanisme ketika agen
+menyerahkan kendali ke agen lain melalui alat transfer.
+Pada sistem pwn penelitian ini, delegasi dibuat lebih ketat daripada
+percakapan bebas antar agen.
+Orchestrator memanggil agen spesialis melalui alat tahap yang bentuk
+masukannya eksplisit dan sempit.
+Tahap pertama menerima masukan awal dari pengguna, tahap kedua hanya menerima
+\texttt{manifest\_path}, dan tahap ketiga hanya menerima \texttt{manifest\_path}
+serta \texttt{vulnerability\_report\_path}.
+
+Desain ini dipilih untuk menjaga reproduksibilitas.
+Setiap perpindahan tahap menghasilkan artefak yang dapat dibaca ulang:
+manifest rekayasa balik, callgraph, laporan kerentanan, skrip eksploitasi,
+laporan eksploitasi, writeup, dan keluaran flag.
+Dengan demikian, komunikasi antar agen tidak hanya berupa teks percakapan,
+tetapi berupa kontrak data yang dapat diperiksa oleh peneliti.
+
+\subsection{IDA Pro MCP}
+
+Penelitian ini menggunakan \texttt{ida-pro-mcp}, sebuah proyek
+\textit{open-source} yang mengekspos kapabilitas IDA Pro melalui MCP
+\cite{mrexodia_ida_pro_mcp_2026}.
+Dokumentasi repositori tersebut menyatakan bahwa server ini memungkinkan
+klien MCP mengambil informasi dari IDA Pro, menjalankan operasi analisis,
+dan melakukan modifikasi basis data IDA seperti rename, komentar, serta
+penerapan tipe.
+Dalam konfigurasi penelitian, CAI membuat koneksi MCP melalui transport SSE
+atau \texttt{stdio} sesuai variabel lingkungan, lalu menjadikan alat-alat IDA
+tersedia bagi agen yang membutuhkan rekayasa balik.
+
+Kapabilitas IDA Pro MCP yang digunakan dapat dikelompokkan menjadi tiga
+bagian.
+Pertama, alat navigasi dan analisis seperti \texttt{lookup\_funcs},
+\texttt{list\_funcs}, \texttt{imports}, \texttt{decompile}, \texttt{disasm},
+\texttt{xrefs\_to}, \texttt{callees}, \texttt{callgraph}, dan
+\texttt{export\_funcs}.
+Kedua, alat perbaikan keterbacaan seperti \texttt{rename},
+\texttt{set\_comments}, \texttt{declare\_type}, \texttt{set\_type}, dan
+\texttt{stack\_frame}.
+Ketiga, alat inspeksi tambahan seperti \texttt{get\_bytes},
+\texttt{get\_string}, \texttt{get\_global\_value}, dan \texttt{py\_eval}.
+Tahap pertama menggunakan kelompok kedua untuk memperbaiki pseudocode,
+sedangkan tahap kedua terutama menggunakan kelompok pertama dan ketiga untuk
+memeriksa fungsi secara langsung.
+
+\subsection{GDB MCP}
+
+Tahap eksploitasi menggunakan GDB MCP yang berada pada repositori lokal
+\texttt{/home/nouxia/src/thesis/gdb-mcp}.
+Server ini mengekspos GDB melalui MCP dengan antarmuka berbasis GDB/MI,
+sehingga agen dapat melakukan \textit{debugging} secara terstruktur.
+Berdasarkan dokumentasi dan implementasinya, alat yang tersedia mencakup
+\texttt{gdb\_start\_session}, \texttt{gdb\_execute\_command},
+\texttt{gdb\_get\_status}, \texttt{gdb\_set\_breakpoint},
+\texttt{gdb\_list\_breakpoints}, \texttt{gdb\_continue},
+\texttt{gdb\_interrupt}, \texttt{gdb\_get\_backtrace},
+\texttt{gdb\_get\_variables}, \texttt{gdb\_get\_registers},
+\texttt{gdb\_evaluate\_expression}, dan \texttt{gdb\_stop\_session}.
+
+GDB MCP digunakan ketika agen perlu menjawab pertanyaan eksploitasi yang
+tidak dapat diselesaikan dari analisis statis saja.
+Contohnya adalah apakah payload mencapai \textit{saved return address},
+apakah crash terjadi sebelum kendali RIP, apakah leak sesuai dengan basis
+libc yang diasumsikan, dan apakah \textit{breakpoint} pada fungsi atau gadget
+tertentu benar-benar tercapai.
+Dengan cara ini, proses \textit{debugging} menjadi bagian eksplisit dari
+penalaran agen, bukan hanya aktivitas manual di luar pipeline.
+
+\subsection{Alat Runtime Tahap Eksploitasi}
+
+Selain GDB MCP, tahap eksploitasi memiliki alat runtime khusus yang
+didefinisikan di dalam proyek CAI.
+\texttt{probe\_start} menjalankan target dalam satu sesi probe aktif,
+sedangkan \texttt{probe\_interact} mengirim input opsional dan mengembalikan
+keluaran baru beserta status proses seperti \texttt{alive}, \texttt{timed\_out},
+\texttt{exit\_code}, dan \texttt{crash\_signal}.
+Keluaran status ini penting karena agen tidak boleh menyimpulkan proses hidup
+atau mati hanya dari teks keluaran program.
+
+Tahap eksploitasi juga menggunakan \texttt{exploit\_generate\_scaffold} dan
+\texttt{exploit\_run}.
+Alat pertama membuat kerangka \texttt{solve.py} berbasis pwntools pada lokasi
+kanonik \texttt{./pwn-agent/exploit/solve.py}, termasuk pemanfaatan petunjuk
+runtime seperti libc terdekat jika tersedia.
+Alat kedua menjalankan skrip tersebut dan mengembalikan stdout serta stderr
+mentah.
+Keberhasilan tidak diputuskan oleh alat ini; agen tahap ketiga harus
+mencocokkan bukti eksekusi dengan artefak \texttt{flag\_output.txt} dan laporan
+eksploitasi.

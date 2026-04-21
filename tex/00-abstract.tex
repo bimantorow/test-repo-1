@@ -1,6 +1,27 @@
 \begin{abstract}
-The abstract should briefly summarize the contents of the paper in
-150--250 words.
+Otomatisasi penyelesaian tantangan \textit{Capture the Flag} (CTF)
+kategori eksploitasi biner membutuhkan dua kemampuan yang sulit
+digabungkan: pemahaman program dari hasil rekayasa balik statis dan
+validasi eksploitasi berdasarkan kondisi \textit{runtime}. Penelitian
+terdahulu menunjukkan bahwa agen berbasis \textit{large language model}
+(LLM) dapat membantu penyelesaian CTF, tetapi pendekatan yang ada
+masih menghadapi keterbatasan dalam analisis pwn yang membutuhkan
+perbaikan dekompilasi, penalaran terhadap mitigasi biner, dan
+\textit{debugging} iteratif. Penelitian ini mengembangkan rancangan
+sistem multi-agen khusus pwn di atas Cybersecurity AI (CAI). Sistem
+yang diusulkan membagi pekerjaan menjadi tiga tahap: agen perbaikan
+keterbacaan dekompilasi IDA Pro, agen analisis kerentanan dan rantai
+serangan, serta agen eksploitasi dan \textit{debugging} berbasis GDB.
+Integrasi alat dilakukan melalui \textit{Model Context Protocol} (MCP)
+dan alat runtime khusus sehingga setiap tahap dapat menghasilkan
+artefak terstruktur yang menjadi masukan tahap berikutnya. Kontribusi
+utama penelitian ini adalah alur orkestrasi berbasis artefak yang
+memisahkan tanggung jawab agen, membatasi permukaan alat sesuai tugas,
+dan menempatkan keluaran alat sebagai bukti utama dalam pengambilan
+keputusan. Evaluasi penelitian diarahkan untuk mengukur pengaruh
+penyempurnaan keterbacaan dekompilasi dan integrasi analisis dinamis
+terhadap keberhasilan agen dalam menyelesaikan tantangan pwn Linux
+x86-64.
 \end{abstract}
 
-\keywords{First keyword, Second keyword, Another keyword}
+\keywords{agen LLM, CTF, pwn, eksploitasi biner, Model Context Protocol, CAI}
