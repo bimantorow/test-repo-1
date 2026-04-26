@@ -45,34 +45,32 @@ Shao dkk. berfokus pada evaluasi lintas kategori CTF dan bukan pada rancangan
 agen pwn yang secara eksplisit mengelola hasil dekompilasi, mitigasi biner,
 dan validasi \textit{runtime} sebagai satu pipeline \cite{shao_empirical_2024}.
 CTFAgent juga ditujukan untuk cakupan kategori yang luas, bukan eksploitasi
-biner yang memerlukan interaksi khusus dengan IDA Pro dan GDB
+biner yang memerlukan interaksi khusus dengan alat rekayasa balik dan analisis
+\textit{runtime}
 \cite{zou_ctfagent_2026}.
 PwnGPT lebih dekat dengan penelitian ini karena secara eksplisit membahas
 \textit{automatic exploit generation} untuk tantangan pwn
 \cite{peng_pwngpt_2025}.
-Modul analisisnya menggunakan Hex-Rays untuk memperoleh kode C hasil
-dekompilasi, menggabungkannya dengan informasi ELF, lalu menyaring fungsi
-penting melalui analisis statis dan LLM.
-Pendekatan tersebut menunjukkan bahwa masukan terstruktur lebih efektif
-daripada memberikan seluruh dekompilasi mentah kepada LLM, tetapi PwnGPT
-belum menempatkan perbaikan keterbacaan dekompilasi di basis data
-\textit{decompiler} sebagai tahap agen tersendiri sebelum analisis
-kerentanan dilakukan.
+Pendekatan tersebut menunjukkan bahwa artefak analisis yang lebih terstruktur
+lebih efektif daripada memberikan seluruh dekompilasi mentah kepada LLM,
+tetapi PwnGPT belum menempatkan perbaikan keterbacaan dekompilasi sebagai
+tahap agen tersendiri sebelum analisis kerentanan dilakukan.
 
 Kesenjangan praktis lain terletak pada bagaimana agen menjaga hubungan
 sebab-akibat antara artefak rekayasa balik, hipotesis kerentanan, dan bukti
 \textit{runtime}.
-Pada alur manual, peneliti atau pemain CTF dapat membuka \textit{binary} di
-IDA Pro, memilih pseudocode yang dianggap relevan, menyalinnya ke percakapan
-LLM, lalu mengulangi proses tersebut ketika konteks baru dibutuhkan.
+Pada alur manual, peneliti atau pemain CTF dapat membuka \textit{binary} dalam
+alat rekayasa balik, memilih potongan hasil analisis yang dianggap relevan,
+menyalinnya ke percakapan LLM, lalu mengulangi proses tersebut ketika konteks
+baru dibutuhkan.
 Alur seperti ini bergantung pada kurasi manusia, sulit direproduksi secara
 konsisten, dan memutus hubungan antara penalaran LLM dengan keadaan basis data
-IDA Pro.
+artefak analisis yang sedang diperiksa.
 PwnGPT memang memiliki modul verifikasi yang menjalankan eksploitasi dan
 memberikan umpan balik kegagalan kepada LLM, tetapi rancangan tersebut tidak
 menjadikan sesi \textit{debugger} sebagai sumber bukti utama untuk menjawab
-pertanyaan eksploitasi seperti offset \textit{overwrite}, register yang
-terkorupsi, pemetaan libc, atau titik kendali alur eksekusi.
+pertanyaan eksploitasi tentang kondisi memori aktual dan kendali alur
+eksekusi.
 CRAKEN menawarkan arah lain melalui \textit{knowledge-based execution} dan
 retrieval dari basis pengetahuan \textit{writeup} CTF, tetapi kontribusinya
 berfokus pada injeksi pengetahuan ke perencanaan agen, bukan pada integrasi
@@ -89,9 +87,9 @@ Ketiga bentuk bukti ini memiliki mode kegagalan yang berbeda.
 Kesalahan penamaan variabel, tipe, atau struktur kontrol pada hasil
 dekompilasi dapat langsung terbawa menjadi analisis kerentanan yang keliru,
 sedangkan kegagalan saat eksploitasi dijalankan tidak selalu berarti
-kerentanannya salah; kegagalan itu dapat berasal dari asumsi offset yang
-keliru, kondisi \textit{runtime} yang tidak teramati, atau rantai serangan yang
-belum lengkap.
+kerentanannya salah; kegagalan itu dapat berasal dari asumsi parameter
+eksploitasi yang keliru, kondisi \textit{runtime} yang tidak teramati, atau
+rantai serangan yang belum lengkap.
 Karena itu, arsitektur agen pwn tidak cukup hanya menambah alat ke satu loop
 agen tunggal.
 Arsitektur tersebut perlu memisahkan tiga titik kendali secara eksplisit:
@@ -103,17 +101,18 @@ Atas dasar itu, penelitian ini merancang pipeline tiga agen spesialis yang
 beroperasi di atas artefak eksplisit.
 Pemilahan ini bukan sekadar pembagian kerja, tetapi mekanisme untuk membatasi
 propagasi kesalahan dan menjaga jejak bukti antar tahap.
-Agen pertama memperbaiki keterbacaan dekompilasi melalui IDA Pro MCP agar
-tahap berikutnya tidak bernalar di atas pseudocode yang masih ambigu.
+Agen pertama menstabilkan keterbacaan artefak rekayasa balik agar tahap
+berikutnya tidak bernalar di atas representasi yang masih ambigu.
 Agen kedua menurunkan kerentanan dan rantai serangan dari artefak yang telah
 distabilkan sehingga hipotesis eksploitasi dibangun dari representasi yang
 lebih konsisten.
-Agen ketiga memvalidasi hipotesis menggunakan proses target, GDB, dan skrip
-eksploitasi agar klaim akhir dapat ditolak atau diterima berdasarkan bukti
-\textit{runtime}, bukan hanya inferensi teks.
+Agen ketiga memvalidasi hipotesis melalui observasi \textit{runtime} agar
+klaim akhir dapat ditolak atau diterima berdasarkan bukti program yang
+diamati, bukan hanya inferensi teks.
 Dengan pembagian ini, setiap keputusan utama dapat dikaitkan dengan sumber
-bukti yang jelas: kondisi IDA Pro, laporan kerentanan, keluaran
-\textit{probe}, observasi GDB, dan hasil eksekusi skrip eksploitasi.
+bukti yang jelas: artefak rekayasa balik yang telah dikurasi, laporan
+kerentanan, keluaran \textit{probe}, observasi \textit{debugger}, dan hasil
+eksekusi eksploitasi.
 
 \subsection{Rumusan Masalah}
 
@@ -130,8 +129,8 @@ masalah penelitian ini adalah sebagai berikut:
 
 Kontribusi utama penelitian ini adalah sebagai berikut:
 \begin{enumerate}
-    \item Rancangan pipeline pwn tiga tahap di atas CAI yang memisahkan perbaikan dekompilasi, analisis kerentanan, dan eksploitasi runtime ke dalam agen spesialis.
-    \item Otomasi alur dari lokasi \textit{binary} menjadi artefak rekayasa balik terstruktur sehingga pengguna tidak perlu menyalin pseudocode IDA Pro secara manual ke LLM.
+    \item Rancangan pipeline pwn tiga tahap berbasis artefak yang memisahkan stabilisasi artefak rekayasa balik, analisis kerentanan, dan validasi runtime ke dalam agen spesialis.
+    \item Otomasi alur dari lokasi \textit{binary} menjadi artefak rekayasa balik terstruktur sehingga pengguna tidak perlu memindahkan hasil analisis secara manual ke LLM.
     \item Kontrak artefak antar tahap yang membuat hasil agen dapat diperiksa oleh manusia dan digunakan ulang oleh agen berikutnya.
     \item Integrasi IDA Pro MCP dan GDB MCP sebagai permukaan alat terstruktur untuk menggabungkan rekayasa balik statis dengan validasi runtime.
     \item Rancangan evaluasi yang secara eksplisit menguji pengaruh perbaikan keterbacaan dekompilasi dan analisis dinamis terhadap keberhasilan penyelesaian pwn.
