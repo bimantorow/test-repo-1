@@ -91,8 +91,8 @@ Karena itu, arsitektur agen pwn tidak cukup hanya menambah alat ke satu loop
 agen tunggal.
 Arsitektur tersebut perlu memisahkan tiga titik kendali secara eksplisit:
 stabilisasi artefak rekayasa balik, penurunan hipotesis dari artefak yang
-telah dikurasi, dan falsifikasi hipotesis terhadap \textit{state} program yang
-benar-benar diamati.
+telah dikurasi, dan validasi hipotesis melalui analisis dinamis terhadap
+\textit{state} program yang benar-benar diamati.
 
 Atas dasar itu, penelitian ini merancang pipeline tiga agen spesialis yang
 beroperasi di atas artefak eksplisit.
@@ -110,6 +110,78 @@ Dengan pembagian ini, setiap keputusan utama dapat dikaitkan dengan sumber
 bukti yang jelas: artefak rekayasa balik yang telah dikurasi, laporan
 kerentanan, keluaran \textit{probe}, observasi \textit{debugger}, dan hasil
 eksekusi eksploitasi.
+
+Gambar~\ref{fig:intro-evidence-architecture} memperlihatkan bahwa kontribusi
+utama penelitian ini bukan sekadar pembagian kerja ke beberapa agen, tetapi
+pemisahan tiga titik kendali bukti agar propagasi kesalahan dapat dibatasi dan
+keputusan eksploitasi dapat ditelusuri ke sumber buktinya.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\scriptsize,
+    >=Latex,
+    node distance=5mm and 6mm,
+    panel/.style={draw, rounded corners=2pt, very thick, inner sep=6pt},
+    titlebox/.style={draw, rounded corners=2pt, very thick, fill=blue!5, inner sep=5pt, align=center},
+    stage/.style={draw, rounded corners=2pt, thick, fill=blue!8, minimum width=5.1cm, minimum height=0.95cm, align=center},
+    artifact/.style={draw, rounded corners=2pt, thick, fill=green!8, minimum width=5.1cm, minimum height=0.75cm, align=center},
+    badstage/.style={draw, rounded corners=2pt, thick, fill=red!8, minimum width=5.4cm, minimum height=1.65cm, align=left},
+    calloutbad/.style={draw, rounded corners=2pt, thick, fill=red!6, align=center, font=\tiny, inner sep=2pt},
+    calloutbadrow/.style={calloutbad, text width=1.6cm, minimum height=0.75cm},
+    calloutgood/.style={draw, rounded corners=2pt, thick, fill=green!8, align=center, font=\tiny, inner sep=2pt},
+    io/.style={font=\scriptsize\bfseries, align=center},
+    arr/.style={->, thick}
+]
+
+\node[titlebox, text width=13.6cm] (topmsg) {
+Komparasi arsitektur agen \textit{pwn}
+};
+
+\node[panel, anchor=north east, minimum width=9.0cm, minimum height=9.9cm] (leftpanel) at ($(topmsg.south)+(-4mm,-8mm)$) {};
+\node[font=\bfseries\scriptsize, anchor=north west] at ($(leftpanel.north west)+(3pt,-3pt)$) {Agen Monolitik / Alur Sebelumnya};
+
+\node[io, below=7mm of leftpanel.north] (linput) {Binary target};
+\node[badstage, below=7mm of linput] (loopagent) {
+\textbf{Satu loop agen}\\
+- analisis statis dekompilasi\\
+- penyusunan eksploitasi\\
+- uji eksploit
+};
+\node[io, below=8mm of loopagent] (lout) {Hasil eksploitasi};
+
+\draw[arr] (linput) -- (loopagent);
+\draw[arr] (loopagent) -- (lout);
+
+\node[panel, anchor=north west, minimum width=9.0cm, minimum height=9.9cm] (rightpanel) at ($(topmsg.south)+(4mm,-8mm)$) {};
+\node[font=\bfseries\scriptsize, anchor=north west] at ($(rightpanel.north west)+(3pt,-3pt)$) {Arsitektur Agen \textit{Pwn} yang Diusulkan};
+
+\node[io, below=7mm of rightpanel.north] (rinput) {Binary target};
+\node[stage, below=7mm of rinput] (s1) {\textbf{Tahap 1}\\Perbaikan Keterbacaan Dekompilasi\\{\tiny Mengurangi ambiguitas representasi}};
+\node[artifact, below=3mm of s1] (a1) {Artefak rekayasa balik};
+\node[stage, below=4mm of a1] (s2) {\textbf{Tahap 2}\\Penurunan Hipotesis\\{\tiny Menurunkan klaim dari artefak stabil}};
+\node[artifact, below=3mm of s2] (a2) {Hipotesis kerentanan dan rantai serangan};
+\node[stage, below=4mm of a2] (s3) {\textbf{Tahap 3}\\Analisis Dinamis\\{\tiny Memvalidasi klaim dengan observasi program}};
+\node[artifact, below=3mm of s3] (a3) {Hasil eksploitasi};
+
+\draw[arr] (rinput) -- (s1);
+\draw[arr] (s1) -- (a1);
+\draw[arr] (a1) -- (s2);
+\draw[arr] (s2) -- (a2);
+\draw[arr] (a2) -- (s3);
+\draw[arr] (s3) -- (a3);
+
+\node[calloutgood, right=1mm of s1.east] {ambiguitas\\dibatasi};
+\node[calloutgood, right=1mm of s2.east] {hipotesis dibangun\\di atas artefak stabil};
+\node[calloutgood, right=1mm of s3.east] {klaim diuji dengan\\bukti \textit{runtime}};
+\node[calloutgood, left=1mm of s3.west] {revisi hipotesis\\bila perlu};
+\node[calloutgood, below=3mm of a3] {propagasi kesalahan dibatasi dan jejak bukti antar tahap tetap jelas};
+\end{tikzpicture}
+}
+\caption{Perbandingan pendekatan agen \textit{pwn} monolitik dengan arsitektur tiga tahap berbasis artefak yang diusulkan. Pada pendekatan monolitik, artefak rekayasa balik, hipotesis kerentanan, dan bukti \textit{runtime} tercampur dalam satu loop penalaran sehingga propagasi kesalahan sulit dibatasi dan sumber kegagalan sulit dilokalisasi. Arsitektur yang diusulkan memisahkan stabilisasi artefak, penurunan hipotesis, dan analisis dinamis ke dalam tiga titik kendali eksplisit agar setiap keputusan eksploitasi dapat ditelusuri ke sumber buktinya.}
+\label{fig:intro-evidence-architecture}
+\end{figure*}
 
 \subsection{Rumusan Masalah}
 
