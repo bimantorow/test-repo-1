@@ -5,9 +5,15 @@ Sistem yang diusulkan adalah alur multi-agen khusus pwn yang dibangun di atas in
 
 \subsection{Gagasan Umum}
 
-Gagasan utama penelitian ini adalah membangun agen-agen pwn khusus di atas CAI agar proses penyelesaian tantangan eksploitasi biner dapat dibagi menjadi tahap-tahap yang lebih terkontrol.
-Alih-alih meminta satu agen umum untuk melakukan seluruh proses dari dekompilasi sampai eksploitasi, sistem membagi pekerjaan menjadi tiga spesialis: agen perbaikan keterbacaan, agen analisis kerentanan dan rantai serangan, serta agen eksploitasi dan debugging.
-Pembagian ini dirancang untuk mengurangi beban konteks dan membuat setiap agen hanya melihat alat yang relevan dengan tanggung jawabnya.
+Gagasan utama penelitian ini adalah membangun agen-agen pwn khusus di atas CAI
+agar proses penyelesaian tantangan eksploitasi biner dapat dibagi menjadi
+tahap-tahap yang lebih terkontrol.
+Alih-alih meminta satu agen umum untuk melakukan seluruh proses dari
+dekompilasi sampai eksploitasi, sistem mendistribusikan pekerjaan kepada tiga
+agen spesialis, yaitu agen perbaikan keterbacaan, agen analisis kerentanan dan
+rantai serangan, serta agen eksploitasi dan debugging.
+Pembagian ini dirancang untuk mengurangi beban konteks dan membuat setiap agen
+hanya melihat alat yang relevan dengan tanggung jawabnya.
 Selain itu, rancangan ini memindahkan pekerjaan rekayasa balik awal dari
 alur manual menuju alur otomatis.
 Pengguna berinteraksi dengan sistem melalui lokasi \textit{binary}, sedangkan
@@ -77,9 +83,9 @@ rantai serangan.
 Agen eksploitasi diberi akses ke artefak tahap sebelumnya, alat probe proses,
 GDB MCP, pembuat kerangka eksploitasi pwntools, dan runner skrip eksploitasi.
 
-Prompt orchestrator mewajibkan urutan satu arah: tahap pertama harus selesai
-sebelum tahap kedua, dan tahap kedua harus menulis laporan kerentanan sebelum
-tahap ketiga dimulai.
+Prompt orchestrator mewajibkan urutan satu arah, sehingga tahap pertama harus
+selesai sebelum tahap kedua, dan tahap kedua harus menulis laporan kerentanan
+sebelum tahap ketiga dimulai.
 Jika salah satu tahap gagal atau hanya menghasilkan status belum lengkap,
 orchestrator menghentikan pipeline dan mengembalikan status tersebut.
 Dengan kebijakan ini, tahap berikutnya tidak berjalan di atas artefak yang
@@ -263,9 +269,9 @@ Kontribusi utama penelitian adalah rancangan pipeline pwn yang
 context-separated, artifact-mediated, dan readability-first.
 Rancangan ini tidak mengklaim bahwa multi-agen selalu lebih unggul atau bahwa
 sistem dapat menggantikan AEG umum pada target dunia nyata.
-Nilainya terletak pada pemilahan standar bukti: dekompilasi yang lebih terbaca
-untuk analisis, laporan kerentanan sebagai hipotesis, dan observasi runtime
-sebagai mekanisme validasi.
+Nilainya terletak pada pemilahan standar bukti melalui dekompilasi yang lebih
+terbaca untuk analisis, laporan kerentanan sebagai hipotesis, dan observasi
+runtime sebagai mekanisme validasi.
 Evaluasi lanjutan perlu mengukur apakah desain tersebut benar-benar
 meningkatkan tingkat penyelesaian, kualitas hipotesis, konsistensi artefak, dan
 diagnosis kegagalan dibandingkan baseline agen tunggal serta pipeline tanpa

@@ -7,8 +7,8 @@ membaca deskripsi tantangan. Mereka harus memahami perilaku program dari
 \textit{binary}, mengaitkannya dengan mitigasi seperti NX, PIE, RELRO, dan
 canary, lalu menyusun eksploitasi yang benar-benar mengubah keadaan proses
 untuk memperoleh flag \cite{nelson_pwn_2024}. Karena itu, penyelesaian pwn
-bergantung pada hubungan yang konsisten antara tiga bentuk bukti: artefak
-rekayasa balik, hipotesis kerentanan, dan observasi \textit{runtime}.
+bergantung pada hubungan yang konsisten antara artefak rekayasa balik,
+hipotesis kerentanan, dan observasi \textit{runtime}.
 
 LLM menawarkan dasar yang menarik untuk otomasi semacam ini karena mampu
 melakukan penalaran bertahap, menyintesis pengetahuan, dan menggunakan alat
@@ -23,16 +23,16 @@ program yang sedang dianalisis.
 
 Pekerjaan sebelumnya menjawab sebagian masalah tersebut, tetapi belum
 menempatkan kualitas masukan dan pemisahan bukti pwn sebagai kontribusi utama.
-CTFAgent memperlihatkan struktur makalah yang kuat untuk agen CTF umum:
-mulai dari kebutuhan CTF, keterbatasan otomasi tradisional, rancangan agen
-\textit{plan-and-execute}, lalu evaluasi lintas kategori
+CTFAgent memperlihatkan struktur makalah yang kuat untuk agen CTF umum dengan
+alur dari kebutuhan CTF, keterbatasan otomasi tradisional, rancangan agen
+\textit{plan-and-execute}, sampai evaluasi lintas kategori
 \cite{zou_ctfagent_2026}. Struktur itu berguna sebagai acuan naratif, tetapi
 kontribusinya tetap luas. PwnGPT lebih dekat dengan penelitian ini karena
 berfokus pada \textit{automatic exploit generation} untuk pwn dan menunjukkan
 bahwa masukan terstruktur lebih baik daripada prompt langsung dengan konteks
 mentah \cite{peng_pwngpt_2025}. Literatur dekompilasi juga menunjukkan bahwa
-keterbacaan dekompilasi merupakan masalah tersendiri: hasil dekompilasi dapat
-kehilangan informasi semantik, memakai ekspresi yang tidak wajar, dan perlu
+keterbacaan dekompilasi merupakan masalah tersendiri karena hasil dekompilasi
+dapat kehilangan informasi semantik, memakai ekspresi yang tidak wajar, dan perlu
 mempertahankan akurasi ketika diperbaiki
 \cite{eom_r2i_2024,zou_dlift_2025}. Celah yang tersisa adalah bagaimana
 menjadikan perbaikan keterbacaan dan validasi \textit{runtime} sebagai bagian
@@ -48,14 +48,14 @@ rekayasa balik. Tahap kedua membaca artefak tersebut untuk menurunkan laporan
 kerentanan dan rencana rantai serangan. Tahap ketiga memperlakukan laporan
 tahap kedua sebagai hipotesis awal, lalu memvalidasinya melalui interaksi
 proses, GDB, skrip eksploitasi, dan artefak hasil eksekusi. Pemisahan ini
-dimaksudkan untuk membatasi propagasi kesalahan: kesalahan dekompilasi,
+dimaksudkan untuk membatasi propagasi kesalahan. Kesalahan dekompilasi,
 kesalahan hipotesis kerentanan, dan kesalahan parameter eksploitasi dapat
 dilokalisasi pada artefak tahap yang berbeda.
 
-Gambar~\ref{fig:intro-evidence-architecture} merangkum perbedaan tersebut:
-kontribusi utama penelitian ini bukan sekadar membagi pekerjaan ke beberapa
-agen, tetapi memisahkan tiga titik kendali bukti agar keputusan eksploitasi
-dapat ditelusuri ke sumbernya.
+Gambar~\ref{fig:intro-evidence-architecture} merangkum perbedaan tersebut
+dengan menekankan bahwa kontribusi utama penelitian ini bukan sekadar membagi
+pekerjaan ke beberapa agen, tetapi memisahkan tiga titik kendali bukti agar
+keputusan eksploitasi dapat ditelusuri ke sumbernya.
 
 \begin{figure*}[t]
 \centering
@@ -128,18 +128,22 @@ Kontribusi penelitian ini adalah sebagai berikut.
 
 \begin{itemize}
     \item Penelitian ini merancang pipeline multi-agen khusus pwn yang
-    memisahkan konteks kerja antara perbaikan keterbacaan, analisis
-    kerentanan, dan eksploitasi \textit{runtime}. Kontribusi ini bukan klaim
-    bahwa multi-agen selalu lebih baik, melainkan bahwa pwn memiliki tahap
-    dengan standar bukti yang berbeda.
-    \item Penelitian ini menempatkan perbaikan keterbacaan dekompilasi sebagai
-    intervensi hulu untuk meningkatkan kualitas masukan LLM. Hasil tahap
-    pertama disimpan sebagai artefak rekayasa balik, bukan sebagai potongan
-    pseudocode ad hoc yang dipindahkan manual ke percakapan.
-    \item Penelitian ini mengikat hipotesis eksploitasi pada artefak statis dan
-    observasi \textit{runtime}. Tahap eksploitasi menghasilkan skrip,
-    laporan validasi, \textit{writeup}, dan keluaran flag hanya ketika bukti
-    eksekusi mendukung klaim keberhasilan.
+    memisahkan konteks kerja berdasarkan standar bukti yang meliputi
+    stabilisasi dekompilasi, penurunan hipotesis kerentanan, dan validasi
+    eksploitasi.
+    Kontribusi ini bukan klaim bahwa multi-agen selalu lebih unggul, melainkan
+    bahwa pekerjaan pwn perlu dipisahkan karena setiap tahap memakai bukti dan
+    alat yang berbeda.
+    \item Penelitian ini menjadikan perbaikan keterbacaan dekompilasi sebagai
+    intervensi kualitas masukan LLM. Tahap pertama mengotomatiskan pengambilan
+    dan perbaikan pseudocode melalui IDA Pro MCP, lalu menyimpan hasilnya
+    sebagai artefak rekayasa balik yang stabil, bukan potongan pseudocode
+    ad hoc di percakapan.
+    \item Penelitian ini mengikat hipotesis eksploitasi pada kontrak artefak
+    dan bukti \textit{runtime}. Laporan kerentanan diperlakukan sebagai
+    hipotesis yang harus diuji, sedangkan keberhasilan tahap eksploitasi hanya
+    dinyatakan melalui skrip, laporan validasi, \textit{writeup}, dan keluaran
+    flag yang konsisten dengan hasil eksekusi.
 \end{itemize}
 
 Ruang lingkup penelitian dibatasi pada tantangan pwn CTF lokal berbasis Linux

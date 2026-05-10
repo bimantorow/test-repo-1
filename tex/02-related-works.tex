@@ -10,9 +10,9 @@ Flags memperluas arah tersebut melalui arsitektur agen, lingkungan eksekusi
 terverifikasi, dan variasi keluarga tantangan
 \cite{muzsai_hacksynth_2024,zhuo_ctfdojo_2025,honarvar_captureflags_2026}.
 Karya-karya ini penting untuk evaluasi, tetapi fokusnya berada pada benchmark,
-lingkungan, atau ketahanan umum. Mereka belum menjawab masalah khusus pwn:
+lingkungan, atau ketahanan umum. Masalah khusus pwn yang belum dijawab adalah
 bagaimana dekompilasi yang bising diubah menjadi masukan LLM yang lebih
-terbaca, lalu bagaimana klaim eksploitasi divalidasi terhadap keadaan proses.
+terbaca dan bagaimana klaim eksploitasi divalidasi terhadap keadaan proses.
 
 Secara konseptual, agen adalah sistem yang mengamati lingkungan dan bertindak
 untuk mencapai tujuan tertentu \cite{russell_artificial_2021}. Pada agen LLM,
@@ -28,11 +28,11 @@ penjelasan model semata.
 untuk menghubungkan aplikasi AI ke alat dan sumber data eksternal
 \cite{model_context_protocol_2026,anthropic_mcp_2024,openai_agents_mcp_2026}.
 Bagi penelitian ini, MCP bukan sekadar detail integrasi. IDA Pro dan GDB
-mewakili dua jenis bukti berbeda: artefak rekayasa balik statis dan observasi
-\textit{runtime}. Dengan mengekspos keduanya sebagai alat terstruktur, agen
-dapat melakukan dekompilasi, rename, ekspor artefak, breakpoint, pembacaan
-register, dan validasi eksekusi tanpa memindahkan pekerjaan utama ke proses
-manual di luar pipeline.
+mewakili dua jenis bukti berbeda, yaitu artefak rekayasa balik statis dan
+observasi \textit{runtime}. Dengan mengekspos keduanya sebagai alat
+terstruktur, agen dapat melakukan dekompilasi, rename, ekspor artefak,
+breakpoint, pembacaan register, dan validasi eksekusi tanpa memindahkan
+pekerjaan utama ke proses manual di luar pipeline.
 
 CTFAgent menjadi acuan naratif utama untuk penelitian ini karena makalahnya
 membangun alur yang jelas dari masalah CTF menuju rancangan dan evaluasi agen.
@@ -43,7 +43,7 @@ yang relevan untuk tesis ini adalah cara CTFAgent menempatkan gap dan
 kontribusi sejak awal, lalu memisahkan desain, implementasi, dan eksperimen.
 Namun, kontribusi teknis Pwn-Agent harus tetap berbeda. CTFAgent menyasar
 manajemen rencana jangka panjang pada CTF umum, sedangkan tesis ini menyasar
-alur pwn yang lebih sempit: stabilisasi artefak dekompilasi, penurunan
+alur pwn yang lebih sempit melalui stabilisasi artefak dekompilasi, penurunan
 hipotesis kerentanan, dan validasi \textit{runtime} sebagai tiga titik kendali
 bukti.
 
@@ -84,9 +84,9 @@ menargetkan pembangkitan eksploitasi dari kerentanan program, sedangkan AutoPwn
 memodelkan eksploitasi heap melalui \textit{Exploitation State Machine},
 pemantauan dinamis, dan analisis semantik deskripsi eksploit
 \cite{avgerinos_automatic_2014,xu_autopwn_2024}. Penelitian ini tidak mencoba
-menggantikan AEG umum. Unit masalahnya lebih sempit: menyiapkan representasi
-program dan kanal validasi agar LLM dapat menurunkan, menguji, dan merevisi
-hipotesis eksploitasi secara lebih terkontrol.
+menggantikan AEG umum. Unit masalahnya lebih sempit karena penelitian ini
+menyiapkan representasi program dan kanal validasi agar LLM dapat menurunkan,
+menguji, dan merevisi hipotesis eksploitasi secara lebih terkontrol.
 
 Literatur dekompilasi berbasis LLM memberikan dasar langsung bagi kontribusi
 keterbacaan. R2I menunjukkan bahwa keterbacaan dekompilasi perlu diperlakukan
@@ -120,7 +120,7 @@ meniru pembagian kerja tim CTF manusia \cite{udeshi_dcipher_2025}. CRAKEN
 menambahkan retrieval dari basis pengetahuan \textit{writeup} melalui
 dekomposisi konteks dan injeksi petunjuk \cite{shao_craken_2025}. Ketiganya
 relevan, tetapi kontribusinya berada pada antarmuka, organisasi agen, atau
-pengetahuan eksternal. Pwn-Agent mengambil posisi yang lebih sempit: untuk pwn,
-yang diuji adalah apakah masukan dekompilasi yang lebih terbaca, konteks agen
-yang terpisah, dan bukti \textit{runtime} yang eksplisit membuat penalaran
-eksploitasi lebih dapat diaudit dan lebih mudah divalidasi.
+pengetahuan eksternal. Pwn-Agent mengambil posisi yang lebih sempit karena
+penelitian ini menguji apakah, pada pwn, masukan dekompilasi yang lebih
+terbaca, konteks agen yang terpisah, dan bukti \textit{runtime} yang eksplisit
+membuat penalaran eksploitasi lebih dapat diaudit dan lebih mudah divalidasi.

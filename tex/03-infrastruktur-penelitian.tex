@@ -44,9 +44,8 @@ dapat dijalankan langsung atau dibungkus sebagai alat bagi agen lain.
 Pola tersebut digunakan untuk membangun agen pwn khusus.
 \textit{Pwn Orchestrator Agent} tidak melakukan rekayasa balik, triase
 kerentanan, atau iterasi eksploitasi secara langsung.
-Sebaliknya, ia mengekspos tiga alat tahap:
-alat untuk tahap perbaikan keterbacaan, alat untuk tahap analisis
-kerentanan, dan alat untuk tahap eksploitasi.
+Sebaliknya, ia mengekspos alat tahap untuk perbaikan keterbacaan, analisis
+kerentanan, dan eksploitasi.
 Masing-masing alat menjalankan agen spesialis dalam konteksnya sendiri,
 memvalidasi keluaran terstruktur, dan menulis artefak yang menjadi masukan
 tahap berikutnya.
@@ -64,7 +63,7 @@ referensi ke artefak rekayasa balik, dan tahap ketiga menerima referensi ke
 artefak rekayasa balik serta laporan analisis kerentanan.
 
 Desain ini dipilih untuk menjaga reproduksibilitas.
-Setiap perpindahan tahap menghasilkan artefak yang dapat dibaca ulang:
+Setiap perpindahan tahap menghasilkan artefak yang dapat dibaca ulang, termasuk
 ringkasan artefak rekayasa balik, graf panggilan fungsi, laporan kerentanan,
 skrip eksploitasi, laporan validasi eksploitasi, penjelasan jalur eksploitasi,
 dan keluaran flag.
