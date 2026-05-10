@@ -42,6 +42,26 @@ penjelasan jalur eksploitasi, dan keluaran flag apabila flag berhasil
 diperoleh.
 Dengan demikian, setiap tahap memiliki keluaran eksplisit yang dapat dibaca oleh manusia maupun agen berikutnya.
 
+\begin{table*}[t]
+\centering
+\scriptsize
+\begin{tabular}{p{3.5cm}p{1.8cm}p{2.1cm}p{7.5cm}}
+\hline
+\textbf{Artefak} & \textbf{Produsen} & \textbf{Konsumen} & \textbf{Peran dalam pipeline} \\
+\hline
+\path{re_manifest.json} & Tahap 1 & Tahap 2 dan 3 & Ringkasan resmi hasil rekayasa balik, titik awal analisis, dan lokasi ekspor dekompilasi. \\
+\path{callgraph_user_defined.json} & Tahap 1 & Tahap 2 dan 3 & Daftar fungsi internal dan relasi panggilan yang membatasi ruang analisis. \\
+\path{vulnerability_report.json} & Tahap 2 & Tahap 3 & Hipotesis kerentanan, mitigasi, primitive, dan rantai serangan yang harus divalidasi. \\
+\path{solve.py} & Tahap 3 & Peneliti & Skrip eksploitasi kanonik yang diuji terhadap target. \\
+\path{exploit_report.json} & Tahap 3 & Orchestrator dan peneliti & Laporan validasi yang mengaitkan hipotesis tahap kedua dengan observasi runtime. \\
+\path{writeup.md} & Tahap 3 & Peneliti & Penjelasan jalur eksploitasi yang benar-benar digunakan. \\
+\path{flag_output.txt} & Tahap 3 & Peneliti & Bukti flag hanya bila eksekusi eksploitasi berhasil. \\
+\hline
+\end{tabular}
+\caption{Kontrak artefak antar tahap Pwn-Agent. Tabel ini tidak menyatakan hasil eksperimen, tetapi menjelaskan bentuk handoff yang dipakai agar setiap klaim dapat ditelusuri ke artefak tertentu.}
+\label{tab:pwn-artifact-contract}
+\end{table*}
+
 \subsection{Konfigurasi Prompt dan Alat Agen}
 
 Setiap agen spesialis memiliki \textit{system prompt}, alat, dan kontrak
@@ -162,3 +182,91 @@ bukti runtime dan implementasi eksploitasi.
 Pendekatan ini mengurangi kemungkinan agen teralihkan ke pekerjaan yang bukan tanggung jawabnya.
 Selain itu, artefak antar tahap membuat pipeline lebih mudah diaudit.
 Jika eksploitasi gagal, peneliti dapat menelusuri apakah kesalahan berasal dari dekompilasi yang kurang jelas, analisis kerentanan yang keliru, atau validasi runtime yang tidak cukup kuat.
+
+\section{Strategi Evaluasi}
+
+Bagian ini menjelaskan rancangan evaluasi yang akan digunakan untuk menilai
+apakah keputusan desain Pwn-Agent benar-benar membantu penyelesaian pwn.
+Seluruh uraian pada bagian ini adalah strategi evaluasi, bukan laporan hasil.
+Penelitian tidak mengklaim peningkatan tingkat penyelesaian sebelum eksperimen
+dijalankan dan data dikumpulkan.
+
+Evaluasi dirancang sebagai studi ablation terhadap tiga konfigurasi.
+Konfigurasi pertama adalah baseline agen tunggal yang menerima tantangan dan
+mencoba menyelesaikannya dalam satu konteks.
+Konfigurasi kedua adalah pipeline tanpa tahap perbaikan keterbacaan, sehingga
+agen analisis dan eksploitasi bekerja dari dekompilasi mentah atau artefak yang
+hanya diproses minimal.
+Konfigurasi ketiga adalah pipeline Pwn-Agent lengkap dengan perbaikan
+keterbacaan, laporan kerentanan terstruktur, dan validasi eksploitasi berbasis
+runtime.
+Perbandingan ini diperlukan agar kontribusi keterbacaan dan pemisahan konteks
+tidak tercampur dengan pengaruh model atau alat lain.
+
+Metrik utama yang perlu dikumpulkan meliputi tingkat penyelesaian, kemajuan
+parsial, ketepatan identifikasi kerentanan, ketepatan pemilihan rantai
+serangan, konsistensi artefak, jumlah iterasi probe atau debugging yang bersifat
+buta, dan penggunaan token.
+Untuk kasus gagal, analisis kualitatif perlu mengklasifikasikan apakah
+kegagalan berasal dari keterbacaan dekompilasi yang buruk, identifikasi
+kerentanan yang keliru, rantai serangan yang salah, bug pada kode eksploitasi,
+penggunaan debugger yang tidak tepat, perbedaan lingkungan, atau keterbatasan
+model dan alat.
+Klasifikasi tersebut penting karena tujuan Pwn-Agent bukan hanya menghasilkan
+status berhasil atau gagal, tetapi juga membuat sumber kegagalan lebih mudah
+didiagnosis.
+
+\section{Diskusi dan Keterbatasan}
+
+Rancangan Pwn-Agent tidak berargumen bahwa sistem multi-agen selalu lebih baik
+daripada agen tunggal.
+Argumen yang lebih sempit adalah bahwa pwn memiliki tahapan alami dengan
+standar bukti yang berbeda.
+Perbaikan keterbacaan menuntut preservasi semantik program, analisis
+kerentanan menuntut klaim keamanan yang ditautkan ke fungsi dan mitigasi, dan
+eksploitasi menuntut pembuktian runtime terhadap payload yang diuji.
+Jika ketiga pekerjaan ini dicampur dalam satu konteks panjang, agen lebih mudah
+membawa dugaan lama, mengulang analisis, atau memperlakukan hipotesis statis
+sebagai fakta runtime.
+
+Keterbatasan utama rancangan ini adalah bahwa artefak yang lebih terbaca tidak
+menjamin analisis kerentanan yang benar.
+Laporan kerentanan yang tampak konsisten juga tidak menjamin eksploitasi
+berhasil, terutama pada tantangan heap atau tantangan yang memerlukan penalaran
+state memori yang kompleks.
+Selain itu, kualitas pipeline bergantung pada stabilitas IDA Pro MCP, GDB MCP,
+alat runtime, dan model LLM yang digunakan.
+Ruang lingkup penelitian juga tetap CTF-oriented, sehingga hasilnya tidak boleh
+digeneralisasi menjadi klaim dukungan terhadap eksploitasi target dunia nyata
+tanpa evaluasi tambahan.
+
+Pekerjaan lanjutan perlu memperluas benchmark, memperkuat antarmuka debugger,
+memperkaya skema artefak, dan membandingkan pipeline secara lebih rinci dengan
+baseline agen tunggal.
+Perluasan lain yang relevan adalah dukungan lebih baik untuk heap exploitation,
+pencatatan alasan pivot ketika hipotesis tahap kedua ditolak, dan evaluasi
+biaya token pada setiap tahap.
+
+\section{Kesimpulan}
+
+Penelitian ini memosisikan penyelesaian pwn berbasis LLM sebagai masalah
+kualitas masukan dan pengelolaan konteks, bukan hanya masalah kemampuan model
+menghasilkan kode eksploitasi.
+Pwn-Agent dirancang untuk menjawab kelemahan tersebut melalui pipeline
+multi-agen yang memisahkan perbaikan keterbacaan dekompilasi, analisis
+kerentanan dan rantai serangan, serta eksploitasi berbasis validasi runtime.
+Pemisahan ini diikat oleh kontrak artefak sehingga setiap tahap menerima
+masukan yang lebih sempit dan keputusan eksploitasi dapat ditelusuri kembali ke
+bukti statis maupun dinamis.
+
+Kontribusi utama penelitian adalah rancangan pipeline pwn yang
+context-separated, artifact-mediated, dan readability-first.
+Rancangan ini tidak mengklaim bahwa multi-agen selalu lebih unggul atau bahwa
+sistem dapat menggantikan AEG umum pada target dunia nyata.
+Nilainya terletak pada pemilahan standar bukti: dekompilasi yang lebih terbaca
+untuk analisis, laporan kerentanan sebagai hipotesis, dan observasi runtime
+sebagai mekanisme validasi.
+Evaluasi lanjutan perlu mengukur apakah desain tersebut benar-benar
+meningkatkan tingkat penyelesaian, kualitas hipotesis, konsistensi artefak, dan
+diagnosis kegagalan dibandingkan baseline agen tunggal serta pipeline tanpa
+perbaikan keterbacaan.

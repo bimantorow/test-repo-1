@@ -125,3 +125,81 @@ membuat klaim keberhasilan harus dibatasi secara ketat.
 Dalam penelitian ini, status berhasil hanya dapat diberikan jika skrip
 eksploitasi kanonik benar-benar dijalankan dan flag ditulis ke artefak keluaran
 yang telah ditentukan.
+
+\subsection{Rekayasa Balik dan Dekompilasi}
+
+Rekayasa balik biner bertujuan memahami perilaku program tanpa bergantung pada
+kode sumber asli.
+Disassembler dan decompiler membantu proses tersebut dengan mengubah instruksi
+mesin menjadi representasi yang lebih mudah dibaca manusia.
+Namun, keluaran decompiler bukan kode sumber asli.
+Nama fungsi sintetis, variabel sementara, tipe yang hilang, ekspresi pointer
+yang tidak wajar, serta fungsi pendukung runtime dapat membuat pseudocode
+panjang dan lemah secara semantik.
+
+Keterbatasan ini penting untuk agen LLM karena pseudocode sering menjadi
+masukan utama bagi analisis kerentanan.
+Jika masukan tersebut tidak terbaca, model harus menghabiskan konteks untuk
+menebak ulang struktur program sebelum dapat menilai exploitability.
+Pekerjaan tentang keterbacaan dekompilasi dan LLM decompilation menunjukkan
+bahwa penamaan, pemulihan tipe, struktur logika, dan preservasi semantik adalah
+bagian penting dari kualitas dekompilasi
+\cite{eom_r2i_2024,hu_degpt_2024,tan_llm4decompile_2024,zou_dlift_2025,bosamiya_trex_2025}.
+Karena itu, tahap pertama Pwn-Agent memperlakukan perbaikan keterbacaan sebagai
+intervensi hulu sebelum agen lain membuat klaim kerentanan.
+
+\subsection{Automatic Exploit Generation}
+
+\textit{Automatic exploit generation} (AEG) adalah upaya menghasilkan
+eksploit secara otomatis dari analisis program dan bukti kerentanan.
+Garis penelitian ini menunjukkan bahwa eksploitasi otomatis bergantung pada
+model program, batasan domain, dan artefak analisis yang cukup terstruktur
+\cite{avgerinos_automatic_2014,xu_autopwn_2024}.
+Dalam konteks LLM, pekerjaan seperti PwnGPT menunjukkan bahwa modul analisis,
+generasi, dan verifikasi dapat membantu pembangkitan eksploit pwn dibandingkan
+prompt langsung \cite{peng_pwngpt_2025}.
+
+Penelitian ini tidak memosisikan Pwn-Agent sebagai sistem AEG umum.
+Fokusnya lebih sempit: bagaimana menyiapkan representasi program dan batas
+konteks agar LLM dapat menurunkan hipotesis eksploitasi dengan lebih tertib.
+Dengan demikian, AEG menjadi landasan untuk memahami tujuan akhir eksploitasi,
+sedangkan kontribusi Pwn-Agent berada pada pipeline artefak yang menghubungkan
+rekayasa balik, analisis kerentanan, dan validasi runtime.
+
+\subsection{Konteks LLM dan Memori Artefak}
+
+LLM bekerja dalam batas jendela konteks.
+Pada tugas pwn, batas ini cepat terpakai oleh pseudocode panjang, transkrip alat,
+percobaan payload, hasil crash, dan revisi hipotesis.
+Masalahnya bukan hanya ukuran konteks, tetapi juga pencampuran informasi dengan
+standar bukti yang berbeda.
+Dugaan awal yang kemudian terbukti salah dapat tetap berada dalam percakapan dan
+mempengaruhi langkah berikutnya.
+
+Memori artefak digunakan untuk mengurangi ketergantungan pada ingatan
+percakapan.
+Artefak seperti manifest rekayasa balik, graf panggilan fungsi, laporan
+kerentanan, skrip eksploitasi, dan laporan validasi menyimpan keadaan antar
+tahap dalam bentuk yang ringkas dan dapat diaudit.
+Pendekatan ini menghubungkan landasan teori agen dengan rancangan Pwn-Agent:
+setiap agen menerima artefak yang relevan dengan perannya, bukan seluruh riwayat
+percakapan tahap sebelumnya.
+
+\subsection{Debugging dalam Pengembangan Eksploit}
+
+Pengembangan eksploit membutuhkan validasi terhadap kondisi program saat
+dijalankan.
+Informasi seperti crash, register, kontrol alur eksekusi, leak alamat, isi
+stack, atau status proses tidak dapat dipastikan hanya dari dekompilasi.
+Debugger seperti GDB memungkinkan peneliti memeriksa apakah payload mencapai
+titik yang diharapkan dan apakah asumsi exploit chain sesuai dengan keadaan
+runtime.
+
+Dalam Pwn-Agent, debugging diposisikan sebagai kanal bukti, bukan sekadar alat
+tambahan.
+Agen eksploitasi menggunakan observasi runtime untuk menguji laporan
+kerentanan dari tahap kedua.
+Jika bukti GDB bertentangan dengan hipotesis awal, agen harus mencatat
+penyimpangan tersebut dalam laporan eksploitasi.
+Pembatasan ini menjaga agar klaim keberhasilan tidak berasal dari penjelasan
+LLM saja, tetapi dari artefak eksekusi yang dapat diperiksa.

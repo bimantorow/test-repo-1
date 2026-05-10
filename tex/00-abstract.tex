@@ -19,10 +19,11 @@ artefak rekayasa balik tanpa proses manual menyalin pseudocode ke LLM.
 Integrasi alat dilakukan melalui \textit{Model Context Protocol} (MCP)
 dan alat runtime khusus sehingga setiap tahap dapat menghasilkan
 artefak terstruktur yang menjadi masukan tahap berikutnya. Kontribusi
-utama penelitian ini adalah alur orkestrasi berbasis artefak yang
-memisahkan tanggung jawab agen, membatasi permukaan alat sesuai tugas,
-dan menempatkan keluaran alat sebagai bukti utama dalam pengambilan
-keputusan. Evaluasi penelitian diarahkan untuk mengukur pengaruh
+utama penelitian ini adalah pipeline multi-agen yang memisahkan konteks
+kerja, memperbaiki keterbacaan dekompilasi sebagai intervensi awal, dan
+menggunakan kontrak artefak agar hipotesis eksploitasi dapat ditelusuri
+ke bukti statis maupun observasi \textit{runtime}. Evaluasi penelitian
+diarahkan untuk mengukur pengaruh
 penyempurnaan keterbacaan dekompilasi dan integrasi analisis dinamis
 terhadap keberhasilan agen dalam menyelesaikan tantangan pwn Linux
 x86-64.
