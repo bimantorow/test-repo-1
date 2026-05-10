@@ -1,32 +1,25 @@
 \begin{abstract}
-Otomatisasi penyelesaian tantangan \textit{Capture the Flag} (CTF)
-kategori eksploitasi biner membutuhkan dua kemampuan yang sulit
-digabungkan: pemahaman program dari hasil rekayasa balik statis dan
-validasi eksploitasi berdasarkan kondisi \textit{runtime}. Penelitian
-terdahulu menunjukkan bahwa agen berbasis \textit{large language model}
-(LLM) dapat membantu penyelesaian CTF, tetapi pendekatan yang ada
-masih menghadapi keterbatasan dalam analisis pwn yang membutuhkan
-perbaikan dekompilasi, penalaran terhadap mitigasi biner, dan
-\textit{debugging} iteratif. Penelitian ini mengembangkan rancangan
-sistem multi-agen khusus pwn di atas Cybersecurity AI (CAI). Sistem
-yang diusulkan membagi pekerjaan menjadi tiga tahap: agen perbaikan
-keterbacaan dekompilasi IDA Pro, agen analisis kerentanan dan rantai
-serangan, serta agen eksploitasi dan \textit{debugging} berbasis GDB.
-Selain pembagian agen, sistem ini mengotomatiskan alur rekayasa balik
-awal: pengguna memberikan lokasi \textit{binary}, lalu pipeline menggunakan
-IDA Pro MCP untuk memperoleh dan memperbaiki dekompilasi serta mengekspor
-artefak rekayasa balik tanpa proses manual menyalin pseudocode ke LLM.
-Integrasi alat dilakukan melalui \textit{Model Context Protocol} (MCP)
-dan alat runtime khusus sehingga setiap tahap dapat menghasilkan
-artefak terstruktur yang menjadi masukan tahap berikutnya. Kontribusi
-utama penelitian ini adalah pipeline multi-agen yang memisahkan konteks
-kerja, memperbaiki keterbacaan dekompilasi sebagai intervensi awal, dan
-menggunakan kontrak artefak agar hipotesis eksploitasi dapat ditelusuri
-ke bukti statis maupun observasi \textit{runtime}. Evaluasi penelitian
-diarahkan untuk mengukur pengaruh
-penyempurnaan keterbacaan dekompilasi dan integrasi analisis dinamis
-terhadap keberhasilan agen dalam menyelesaikan tantangan pwn Linux
-x86-64.
+Tantangan \textit{Capture the Flag} (CTF) kategori pwn menuntut agen
+otomatis untuk menghubungkan tiga bentuk bukti: artefak rekayasa balik,
+hipotesis kerentanan, dan observasi \textit{runtime}. Agen berbasis
+\textit{large language model} (LLM) telah menunjukkan potensi pada
+penyelesaian CTF, tetapi alur pwn masih rentan terhadap masukan
+dekompilasi yang bising, konteks percakapan yang panjang, dan klaim
+eksploitasi yang tidak terikat pada keadaan proses saat dijalankan.
+Penelitian ini mengusulkan Pwn-Agent, pipeline multi-agen khusus pwn yang
+dibangun di atas Cybersecurity AI (CAI). Pipeline ini membagi pekerjaan
+menjadi tiga tahap: perbaikan keterbacaan dekompilasi melalui IDA Pro MCP,
+analisis kerentanan dan rantai serangan, serta eksploitasi dan
+\textit{debugging} berbasis GDB. Setiap tahap berjalan dalam konteks
+spesialis dan berkomunikasi melalui artefak terstruktur, sehingga tahap
+berikutnya menerima masukan yang lebih sempit, lebih terbaca, dan lebih
+mudah diaudit. Kontribusi utama penelitian ini adalah rancangan
+\textit{readability-first} dan \textit{artifact-mediated} untuk membuat
+masukan LLM lebih berkualitas, memisahkan tanggung jawab agen, dan
+memvalidasi hipotesis eksploitasi dengan bukti \textit{runtime}.
+Evaluasi diarahkan sebagai studi ablation pada tantangan pwn Linux ELF
+amd64 lokal untuk mengukur pengaruh perbaikan keterbacaan, pemisahan
+konteks, dan validasi dinamis terhadap keberhasilan penyelesaian.
 \end{abstract}
 
 \keywords{agen LLM, CTF, pwn, eksploitasi biner, Model Context Protocol, CAI}
