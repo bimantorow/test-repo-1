@@ -70,6 +70,8 @@ membaca dan memvalidasi skema \texttt{exploit\_report.json} serta mencocokkan
 \hline
 \path{re_manifest.json} & Tahap 1 & Tahap 2 dan 3 & Ringkasan resmi hasil rekayasa balik, titik awal analisis, dan lokasi ekspor dekompilasi. \\
 \path{callgraph_user_defined.json} & Tahap 1 & Tahap 2 dan 3 & Daftar fungsi internal dan relasi panggilan yang membatasi ruang analisis. \\
+\path{function_semantics.json} & Tahap 1 & Tahap 2 & Ringkasan semantik per fungsi: tujuan, masukan bermakna, dan efek samping utama. \\
+\path{decompilation/*.c} & Tahap 1 & Tahap 2 & Pseudocode hasil dekompilasi setiap fungsi internal, satu berkas per fungsi. \\
 \path{vulnerability_report.json} & Tahap 2 & Tahap 3 & Hipotesis kerentanan, mitigasi, \textit{primitive}, dan rantai serangan yang harus divalidasi. \\
 \path{solve.py} & Tahap 3 & Peneliti & Skrip eksploitasi kanonik yang diuji terhadap target. \\
 \path{exploit_report.json} & Tahap 3 & Orchestrator dan peneliti & Laporan validasi yang mengaitkan hipotesis tahap kedua dengan observasi \textit{runtime}. \\
