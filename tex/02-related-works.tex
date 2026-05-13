@@ -1,126 +1,136 @@
-\section{Related Works dan Landasan Konseptual}
+\section{Tinjauan Pustaka}
 
-Penelitian tentang agen LLM untuk keamanan ofensif telah bergerak dari
-evaluasi prompt statis menuju sistem interaktif yang memakai alat, menjalankan
-perintah, dan menilai hasil terhadap lingkungan tantangan. NYU CTF Bench dan
-Cybench menggunakan CTF sebagai lingkungan evaluasi yang lebih terukur karena
-agen dinilai pada tugas nyata dengan akses alat eksternal
-\cite{shao_nyu_2024,zhang_cybench_2025}. HackSynth, CTF-Dojo, dan Capture the
-Flags memperluas arah tersebut melalui arsitektur agen, lingkungan eksekusi
-terverifikasi, dan variasi keluarga tantangan
-\cite{muzsai_hacksynth_2024,zhuo_ctfdojo_2025,honarvar_captureflags_2026}.
-Karya-karya ini penting untuk evaluasi, tetapi fokusnya berada pada benchmark,
-lingkungan, atau ketahanan umum. Masalah khusus pwn yang belum dijawab adalah
-bagaimana dekompilasi yang bising diubah menjadi masukan LLM yang lebih
-terbaca dan bagaimana klaim eksploitasi divalidasi terhadap keadaan proses.
+\subsection{Lingkungan Evaluasi CTF}
 
-Secara konseptual, agen adalah sistem yang mengamati lingkungan dan bertindak
-untuk mencapai tujuan tertentu \cite{russell_artificial_2021}. Pada agen LLM,
-observasi dan aksi tersebut diwujudkan melalui prompt, pemanggilan alat, dan
-umpan balik dari lingkungan. ReAct memberikan dasar yang relevan karena
-menggabungkan penalaran dan aksi sehingga model dapat menggunakan observasi
-alat untuk memperbaiki langkah berikutnya \cite{yao_react_2023}. Pada pwn,
-prinsip ini penting karena klaim seperti kendali RIP, leak libc, atau flag
-yang berhasil diperoleh harus berasal dari alat dan proses target, bukan dari
-penjelasan model semata.
+Penelitian tentang agen LLM untuk keamanan ofensif telah bergerak dari evaluasi
+\textit{prompt} statis menuju sistem interaktif yang memakai alat, menjalankan
+perintah, dan menilai hasil terhadap lingkungan tantangan.
+NYU CTF Bench dan Cybench menggunakan CTF sebagai lingkungan evaluasi yang lebih
+terukur karena agen dinilai pada tugas nyata dengan akses alat eksternal
+\cite{shao_nyu_2024,zhang_cybench_2025}.
+HackSynth, CTF-Dojo, dan \textit{Capture the Flags} memperluas arah tersebut melalui
+arsitektur agen yang beragam, lingkungan eksekusi terverifikasi, dan variasi keluarga
+tantangan \cite{muzsai_hacksynth_2024,zhuo_ctfdojo_2025,honarvar_captureflags_2026}.
+Karya-karya ini penting untuk menetapkan metodologi evaluasi, tetapi fokusnya berada
+pada \textit{benchmark}, lingkungan, atau ketahanan umum lintas kategori.
+Masalah khusus pwn yang belum dijawab adalah bagaimana dekompilasi yang bising
+diubah menjadi masukan LLM yang lebih terbaca dan bagaimana klaim eksploitasi
+divalidasi terhadap keadaan proses yang nyata.
 
-\textit{Model Context Protocol} (MCP) melengkapi pola tersebut dengan standar
-untuk menghubungkan aplikasi AI ke alat dan sumber data eksternal
-\cite{model_context_protocol_2026,anthropic_mcp_2024,openai_agents_mcp_2026}.
-Bagi penelitian ini, MCP bukan sekadar detail integrasi. IDA Pro dan GDB
-mewakili dua jenis bukti berbeda, yaitu artefak rekayasa balik statis dan
-observasi \textit{runtime}. Dengan mengekspos keduanya sebagai alat
-terstruktur, agen dapat melakukan dekompilasi, rename, ekspor artefak,
-breakpoint, pembacaan register, dan validasi eksekusi tanpa memindahkan
-pekerjaan utama ke proses manual di luar pipeline.
+\subsection{Agen LLM untuk Penyelesaian CTF}
 
-CTFAgent menjadi acuan naratif utama untuk penelitian ini karena makalahnya
-membangun alur yang jelas dari masalah CTF menuju rancangan dan evaluasi agen.
-Sistem tersebut memakai paradigma \textit{plan-and-execute},
-\textit{stateful task tree}, prompt khusus tantangan, dan alat multimodal
-untuk menyelesaikan CTF lintas kategori \cite{zou_ctfagent_2026}. Pelajaran
-yang relevan untuk tesis ini adalah cara CTFAgent menempatkan gap dan
-kontribusi sejak awal, lalu memisahkan desain, implementasi, dan eksperimen.
-Namun, kontribusi teknis Pwn-Agent harus tetap berbeda. CTFAgent menyasar
-manajemen rencana jangka panjang pada CTF umum, sedangkan tesis ini menyasar
-alur pwn yang lebih sempit melalui stabilisasi artefak dekompilasi, penurunan
-hipotesis kerentanan, dan validasi \textit{runtime} sebagai tiga titik kendali
-bukti.
+CTFAgent memakai paradigma \textit{plan-and-execute} dengan \textit{stateful task
+tree}, \textit{prompt} khusus per tantangan, dan alat multimodal untuk
+menyelesaikan CTF lintas kategori \cite{zou_ctfagent_2026}.
+Sasarannya adalah pengelolaan rencana jangka panjang pada CTF secara umum, sehingga
+stabilisasi artefak rekayasa balik dan validasi \textit{runtime} tidak diisolasi
+sebagai tahap tersendiri.
+Penelitian ini mengambil ruang lingkup yang lebih sempit dan berfokus pada alur pwn:
+stabilisasi artefak dekompilasi, penurunan hipotesis kerentanan, dan validasi
+\textit{runtime} diperlakukan sebagai tiga titik kendali bukti yang terpisah.
 
-Sistem multi-agen memberi dasar untuk memisahkan konteks tersebut. CAI
-memformulasikan pola agen sebagai struktur yang mengatur organisasi,
-koordinasi, komunikasi, pengambilan keputusan, dan delegasi antar agen
-\cite{aliasrobotics_cai_2025}. Pemisahan ini sesuai dengan pwn karena
-perbaikan dekompilasi, analisis kerentanan, dan eksploitasi memiliki standar
-bukti yang berbeda. Jika ketiganya dicampur dalam satu konteks panjang,
-percobaan payload, transkrip alat, dugaan lama, dan hasil dekompilasi mentah
-dapat saling mencemari. Artefak seperti manifest rekayasa balik, graf
-panggilan fungsi, laporan kerentanan, skrip eksploitasi, dan laporan validasi
-berfungsi sebagai memori eksplisit yang lebih mudah diaudit daripada riwayat
-percakapan.
+Sistem agen CTF terbaru lain memperluas dimensi antarmuka, organisasi, dan
+pengetahuan eksternal yang juga relevan untuk konteks ini.
+EnIGMA memperlihatkan bahwa \textit{Agent-Computer Interfaces} dan interaksi
+terminal membantu agen menangani tugas CTF yang membutuhkan operasi konkret
+\cite{abramovich_enigma_2025}.
+D-CIPHER menggunakan sistem multi-agen \textit{planner-executor} dengan
+\textit{executor} heterogen untuk meniru pembagian kerja tim CTF manusia
+\cite{udeshi_dcipher_2025}.
+CRAKEN menambahkan \textit{retrieval} dari basis pengetahuan \textit{writeup}
+melalui dekomposisi konteks dan injeksi petunjuk \cite{shao_craken_2025}.
+Ketiganya berfokus pada antarmuka komputer, organisasi agen lintas kategori, atau
+pengetahuan eksternal---bukan pada bagaimana representasi program statis dan bukti
+\textit{runtime} digabungkan dalam alur pwn.
+Pertanyaan yang diangkat penelitian ini lebih spesifik: apakah masukan dekompilasi
+yang lebih terbaca, konteks agen yang terpisah, dan bukti \textit{runtime} yang
+eksplisit membuat penalaran eksploitasi pwn lebih dapat diaudit dan lebih mudah
+divalidasi.
 
-PwnGPT adalah pekerjaan terdekat secara teknis karena berfokus pada
-\textit{automatic exploit generation} untuk pwn. PwnGPT membagi sistem menjadi
-modul analisis, generasi, dan verifikasi, serta menunjukkan bahwa penyajian
-masukan yang lebih terstruktur dapat membantu LLM dibandingkan prompt langsung
-dengan konteks mentah \cite{peng_pwngpt_2025}. Hasil tersebut mendukung
-premis penelitian ini bahwa kualitas representasi program mempengaruhi
-penalaran LLM. Perbedaannya, Pwn-Agent menjadikan perbaikan keterbacaan
-dekompilasi sebagai tahap eksplisit sebelum analisis kerentanan, kemudian
-menjadikan observasi GDB dan eksekusi eksploitasi sebagai artefak validasi
-yang terpisah. CTF-PWN100 memperkuat relevansi evaluasi pwn dengan benchmark
-100 tantangan eksploitasi biner untuk LLM \cite{cristea_ctfpwn100_2025},
-tetapi benchmark tersebut tetap menilai performa keseluruhan dan belum
-memisahkan pengaruh keterbacaan dekompilasi dari validasi dinamis.
+\subsection{Pembangkitan Eksploitasi Otomatis}
 
-Garis penelitian AEG sebelum LLM menunjukkan bahwa eksploitasi otomatis
-memerlukan model program, batasan domain, dan artefak analisis yang cukup
-terstruktur. Eksploitasi biner sendiri menuntut peserta mengambil kendali
-terhadap perilaku program melalui kerentanan seperti \textit{stack overflow},
-\textit{format string}, \textit{use-after-free}, \textit{heap overflow}, dan
-\textit{integer overflow} \cite{peng_pwngpt_2025}. Keberhasilan dipengaruhi
-oleh mitigasi seperti NX, PIE, RELRO, stack canary, dan seccomp. AEG klasik
-menargetkan pembangkitan eksploitasi dari kerentanan program, sedangkan AutoPwn
-memodelkan eksploitasi heap melalui \textit{Exploitation State Machine},
-pemantauan dinamis, dan analisis semantik deskripsi eksploit
-\cite{avgerinos_automatic_2014,xu_autopwn_2024}. Penelitian ini tidak mencoba
-menggantikan AEG umum. Unit masalahnya lebih sempit karena penelitian ini
-menyiapkan representasi program dan kanal validasi agar LLM dapat menurunkan,
-menguji, dan merevisi hipotesis eksploitasi secara lebih terkontrol.
+Garis penelitian \textit{automatic exploit generation} (AEG) sebelum era LLM
+menunjukkan bahwa eksploitasi otomatis memerlukan model program, batasan domain, dan
+artefak analisis yang cukup terstruktur.
+Eksploitasi biner menuntut peserta mengambil kendali terhadap perilaku program melalui
+kerentanan seperti \textit{stack overflow}, \textit{format string},
+\textit{use-after-free}, \textit{heap overflow}, dan \textit{integer overflow}
+\cite{peng_pwngpt_2025}, yang keberhasilannya dipengaruhi oleh mitigasi seperti NX,
+PIE, RELRO, \textit{stack canary}, dan \textit{seccomp}.
+AEG klasik menargetkan pembangkitan eksploitasi dari kerentanan program, sedangkan
+AutoPwn memodelkan eksploitasi \textit{heap} melalui \textit{Exploitation State
+Machine}, pemantauan dinamis, dan analisis semantik deskripsi eksploitasi
+\cite{avgerinos_automatic_2014,xu_autopwn_2024}.
+
+PwnGPT adalah pekerjaan terdekat secara teknis karena berfokus pada \textit{automatic
+exploit generation} untuk pwn dan menunjukkan bahwa penyajian masukan yang lebih
+terstruktur membantu LLM dibandingkan \textit{prompt} langsung dengan konteks mentah
+\cite{peng_pwngpt_2025}.
+Hasil ini mendukung premis penelitian ini bahwa kualitas representasi program
+mempengaruhi penalaran LLM.
+Perbedaannya, Pwn-Agent menjadikan perbaikan keterbacaan dekompilasi sebagai tahap
+eksplisit sebelum analisis kerentanan dimulai, kemudian menjadikan observasi GDB dan
+eksekusi eksploitasi sebagai artefak validasi yang terpisah---bukan bagian dari satu
+alur analisis yang sama.
+CTF-PWN100 memperkuat relevansi evaluasi pwn dengan \textit{benchmark} 100 tantangan
+eksploitasi biner untuk LLM \cite{cristea_ctfpwn100_2025}, tetapi \textit{benchmark}
+tersebut menilai performa keseluruhan dan belum memisahkan pengaruh keterbacaan
+dekompilasi dari validasi dinamis.
+
+Penelitian ini tidak mencoba menggantikan AEG umum.
+Unit masalahnya lebih sempit: penelitian ini menyiapkan representasi program dan kanal
+validasi agar LLM dapat menurunkan, menguji, dan merevisi hipotesis eksploitasi secara
+lebih terkontrol.
+
+\subsection{Keterbacaan Dekompilasi Berbasis LLM}
 
 Literatur dekompilasi berbasis LLM memberikan dasar langsung bagi kontribusi
-keterbacaan. R2I menunjukkan bahwa keterbacaan dekompilasi perlu diperlakukan
-sebagai masalah khusus, bukan disamakan dengan keterbacaan kode sumber biasa,
-karena dekompilasi sering kehilangan informasi semantik dan menghasilkan
-struktur yang tidak alami \cite{eom_r2i_2024}. DeGPT dan LLM4Decompile
-menunjukkan potensi LLM untuk memperbaiki atau menghasilkan keluaran
-dekompilasi \cite{hu_degpt_2024,tan_llm4decompile_2024}. D-LiFT menekankan
-bahwa peningkatan keterbacaan harus menjaga akurasi semantik, sementara TRex,
-Decompile-Bench, SALT4Decompile, dan SK2Decompile memperlihatkan perhatian
-terbaru pada tipe, struktur logika, nama, dan evaluasi kualitas dekompilasi
+keterbacaan.
+R2I menunjukkan bahwa keterbacaan dekompilasi perlu diperlakukan sebagai masalah
+khusus---bukan disamakan dengan keterbacaan kode sumber biasa---karena dekompilasi
+sering kehilangan informasi semantik dan menghasilkan struktur yang tidak alami
+\cite{eom_r2i_2024}.
+DeGPT dan LLM4Decompile menunjukkan potensi LLM untuk memperbaiki atau menghasilkan
+keluaran dekompilasi \cite{hu_degpt_2024,tan_llm4decompile_2024}.
+D-LiFT menekankan bahwa peningkatan keterbacaan harus menjaga akurasi semantik;
+sementara TRex, Decompile-Bench, SALT4Decompile, dan SK2Decompile memperlihatkan
+perhatian terbaru pada tipe, struktur logika, nama, dan evaluasi kualitas
+dekompilasi
 \cite{zou_dlift_2025,bosamiya_trex_2025,tan_decompilebench_2025,wang_salt4decompile_2025,tan_sk2decompile_2025}.
-Kumpulan karya ini mendukung argumen bahwa dekompilasi mentah adalah masukan
-yang bermasalah bagi LLM, tetapi belum menguji apakah perbaikan keterbacaan
-meningkatkan keberhasilan agen pwn end-to-end.
 
-Debugging melengkapi artefak statis dengan bukti \textit{runtime}. Informasi
-seperti kontrol RIP, isi register, leak alamat, status proses, dan lokasi
-crash tidak dapat dipastikan dari dekompilasi saja. Karena itu, tahap
-eksploitasi pada Pwn-Agent memperlakukan laporan kerentanan sebagai hipotesis
-yang perlu divalidasi. Jika observasi GDB atau eksekusi skrip bertentangan
-dengan hipotesis tahap sebelumnya, penyimpangan tersebut harus dicatat sebagai
-bagian dari laporan eksploitasi, bukan disembunyikan oleh narasi keberhasilan.
+Kumpulan karya ini mendukung argumen bahwa dekompilasi mentah adalah masukan yang
+bermasalah bagi LLM.
+Bukti empiris yang lebih langsung datang dari dua arah: Wang et al.\ menunjukkan bahwa
+anonimisasi pengenal pada kode menyebabkan penurunan MRR hingga 44--52 poin pada tugas
+analisis kode berbasis LLM, memvalidasi bahwa kualitas penamaan secara terukur
+memengaruhi kemampuan model \cite{wang_naming_2024}; VulBinLLM merancang sistem
+deteksi kerentanan biner berbasis LLM yang secara eksplisit menggunakan penggantian
+nama variabel dan fungsi pada hasil dekompilasi sebagai langkah prapemrosesan sebelum
+analisis dilakukan \cite{hussain_vulbinllm_2025}.
+Kedua hasil ini memperkuat premis bahwa representasi program yang lebih terbaca
+meningkatkan kualitas penalaran LLM, sementara integrasi perbaikan keterbacaan sebagai
+tahap eksplisit dalam pipeline pwn \textit{end-to-end}---dan pengaruhnya terhadap
+tingkat penyelesaian eksploitasi---adalah pertanyaan yang akan dijawab pada evaluasi.
+Atas dasar itu, Pwn-Agent menjadikan perbaikan keterbacaan IDA Pro sebagai tahap
+pertama pipeline yang menghasilkan artefak rekayasa balik stabil sebelum analisis
+kerentanan dimulai.
 
-Karya agen CTF terbaru juga menunjukkan nilai antarmuka alat, pembagian peran,
-dan pengetahuan eksternal. EnIGMA memperlihatkan bahwa \textit{Agent-Computer
-Interfaces} dan interaksi terminal dapat membantu agen menangani tugas CTF
-yang membutuhkan operasi konkret \cite{abramovich_enigma_2025}. D-CIPHER
-menggunakan sistem multi-agen planner-executor dengan executor heterogen untuk
-meniru pembagian kerja tim CTF manusia \cite{udeshi_dcipher_2025}. CRAKEN
-menambahkan retrieval dari basis pengetahuan \textit{writeup} melalui
-dekomposisi konteks dan injeksi petunjuk \cite{shao_craken_2025}. Ketiganya
-relevan, tetapi kontribusinya berada pada antarmuka, organisasi agen, atau
-pengetahuan eksternal. Pwn-Agent mengambil posisi yang lebih sempit karena
-penelitian ini menguji apakah, pada pwn, masukan dekompilasi yang lebih
-terbaca, konteks agen yang terpisah, dan bukti \textit{runtime} yang eksplisit
-membuat penalaran eksploitasi lebih dapat diaudit dan lebih mudah divalidasi.
+\subsection{Posisi Pwn-Agent}
+
+Empat arah penelitian yang baru saja dibahas masing-masing menggerakkan satu aspek
+dari masalah pwn berbasis LLM: \textit{benchmark} dan lingkungan evaluasi mengukur
+performa lintas kategori, sistem agen CTF menggarap perencanaan dan antarmuka, AEG
+berbasis LLM seperti PwnGPT menunjukkan nilai masukan terstruktur, dan literatur
+dekompilasi memetakan keterbacaan sebagai masalah khusus.
+Yang belum dijembatani adalah penggabungan keempat arah ini ke dalam satu alur pwn
+yang dapat diaudit.
+Pwn-Agent mengambil posisi tersebut dengan tiga titik kendali bukti yang eksplisit:
+keterbacaan dekompilasi sebagai intervensi kualitas masukan, laporan kerentanan
+sebagai hipotesis yang diturunkan dari artefak stabil, dan observasi \textit{runtime}
+sebagai mekanisme validasi yang menghasilkan artefak teraudit.
+Informasi seperti kendali RIP, isi register, \textit{leak} alamat, status proses,
+dan lokasi \textit{crash} tidak dapat dipastikan dari dekompilasi saja, sehingga
+tahap eksploitasi memperlakukan laporan kerentanan sebagai hipotesis yang harus
+diuji terhadap proses nyata, dan setiap penyimpangan antara hipotesis tahap kedua
+dengan observasi GDB tercatat pada laporan eksploitasi sebagai bukti yang dapat
+diperiksa.

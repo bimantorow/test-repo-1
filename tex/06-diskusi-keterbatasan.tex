@@ -1,0 +1,30 @@
+\section{Diskusi dan Keterbatasan}
+
+Rancangan Pwn-Agent tidak berargumen bahwa sistem multi-agen selalu lebih baik
+daripada agen tunggal.
+Argumen yang lebih sempit adalah bahwa pwn memiliki tahapan alami dengan standar
+bukti yang berbeda.
+Perbaikan keterbacaan menuntut preservasi semantik program, analisis kerentanan
+menuntut klaim keamanan yang ditautkan ke fungsi dan mitigasi, dan eksploitasi
+menuntut pembuktian \textit{runtime} terhadap \textit{payload} yang diuji.
+Jika ketiga pekerjaan ini dicampur dalam satu konteks panjang, agen lebih mudah
+membawa dugaan lama, mengulang analisis, atau memperlakukan hipotesis statis sebagai
+fakta \textit{runtime}.
+
+Keterbatasan utama rancangan ini adalah bahwa artefak yang lebih terbaca tidak
+menjamin analisis kerentanan yang benar.
+Laporan kerentanan yang tampak konsisten juga tidak menjamin eksploitasi berhasil,
+terutama pada tantangan \textit{heap} atau tantangan yang memerlukan penalaran
+\textit{state} memori yang kompleks.
+Selain itu, kualitas pipeline bergantung pada stabilitas IDA Pro MCP, GDB MCP, alat
+\textit{runtime}, dan model LLM yang digunakan.
+Ruang lingkup penelitian juga tetap berorientasi CTF, sehingga hasilnya tidak boleh
+digeneralisasi menjadi klaim dukungan terhadap eksploitasi target dunia nyata tanpa
+evaluasi tambahan.
+
+Pekerjaan lanjutan perlu memperluas \textit{benchmark}, memperkuat antarmuka
+\textit{debugger}, memperkaya skema artefak, dan membandingkan pipeline secara lebih
+rinci dengan \textit{baseline} agen tunggal.
+Perluasan lain yang relevan mencakup dukungan lebih baik untuk \textit{heap
+exploitation}, pencatatan alasan \textit{pivot} ketika hipotesis tahap kedua ditolak,
+dan evaluasi biaya token pada setiap tahap untuk mempertimbangkan efisiensi pipeline.

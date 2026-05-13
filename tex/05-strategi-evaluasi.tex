@@ -1,0 +1,33 @@
+\section{Strategi Evaluasi}
+\label{sec:evaluasi}
+
+Bagian ini menjelaskan rancangan evaluasi yang akan digunakan untuk menilai apakah
+keputusan desain Pwn-Agent benar-benar membantu penyelesaian pwn.
+Seluruh uraian pada bagian ini adalah strategi evaluasi yang direncanakan, bukan
+laporan hasil.
+Penelitian tidak mengklaim peningkatan tingkat penyelesaian sebelum eksperimen
+dijalankan dan data dikumpulkan.
+
+Evaluasi dirancang sebagai studi ablasi terhadap tiga konfigurasi.
+Konfigurasi pertama adalah \textit{baseline} agen tunggal yang menerima tantangan dan
+mencoba menyelesaikannya dalam satu konteks.
+Konfigurasi kedua adalah pipeline tanpa tahap perbaikan keterbacaan, sehingga agen
+analisis dan eksploitasi bekerja dari dekompilasi mentah atau artefak yang hanya
+diproses minimal.
+Konfigurasi ketiga adalah pipeline Pwn-Agent lengkap dengan perbaikan keterbacaan,
+laporan kerentanan terstruktur, dan validasi eksploitasi berbasis \textit{runtime}.
+Perbandingan tiga konfigurasi ini dirancang agar kontribusi keterbacaan dan pemisahan
+konteks tidak tercampur dengan pengaruh model atau alat lain.
+
+Metrik yang perlu dikumpulkan meliputi tingkat penyelesaian, kemajuan parsial,
+ketepatan identifikasi kerentanan, ketepatan pemilihan rantai serangan, konsistensi
+artefak, jumlah iterasi \textit{probe} atau \textit{debugging} yang bersifat buta, dan
+penggunaan token.
+Untuk kasus gagal, analisis kualitatif perlu mengklasifikasikan apakah kegagalan
+berasal dari keterbacaan dekompilasi yang buruk, identifikasi kerentanan yang keliru,
+rantai serangan yang salah, \textit{bug} pada kode eksploitasi, penggunaan
+\textit{debugger} yang tidak tepat, perbedaan lingkungan, atau keterbatasan model dan
+alat.
+Klasifikasi tersebut penting karena tujuan Pwn-Agent bukan hanya menghasilkan status
+berhasil atau gagal, tetapi juga membuat sumber kegagalan lebih mudah didiagnosis
+dan diatasi.
