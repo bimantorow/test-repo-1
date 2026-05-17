@@ -155,10 +155,64 @@ bila diperlukan.}
 \subsection{Agen Perbaikan Keterbacaan}
 
 Tahap pertama dalam pipeline adalah agen perbaikan keterbacaan.
+Gambar~\ref{fig:agent-readability} merangkum permukaan alat, skema keluaran, dan
+batas tahap yang dijaga oleh agen ini.
 Permukaan alatnya dibatasi pada operasi rekayasa balik statis melalui IDA Pro MCP
 (rename, anotasi komentar, deklarasi dan penerapan tipe) serta validator laporan RE
 yang akan dijelaskan di akhir bagian ini; agen ini tidak diberi alat eksploitasi
 maupun \textit{debugger}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    font=\scriptsize,
+    section/.style={draw=black!55, thick, align=left,
+        text width=7.4cm, inner sep=4pt}
+]
+\node[section, fill=blue!10] (hdr) at (0,0) {%
+\textbf{Tahap 1 \,$\bullet$\, Readability Improver Agent}\\[1pt]
+\itshape Memperbaiki keterbacaan \textit{pseudocode} IDA Pro tanpa mengubah semantik program%
+};
+\node[section, fill=gray!10, below=0pt of hdr] (tools) {%
+\textbf{Alat (\textit{tool belt}):}\\
+\texttt{generic\_linux\_command} \,$\bullet$\,
+\texttt{execute\_code} \,$\bullet$\,
+\texttt{validate\_re\_stage\_output}\\[2pt]
+\textbf{MCP server:} IDA Pro MCP\\
+\itshape (rename, komentar, deklarasi tipe, navigasi, inspeksi data;
+ekspor batch \texttt{callgraph()}, \texttt{export\_funcs()},
+\texttt{py\_eval()} dipanggil deterministik oleh orkestrator)%
+};
+\node[section, fill=yellow!18, below=0pt of tools] (schema) {%
+\textbf{Skema keluaran Pydantic} \texttt{ReadabilityImprovementReport}:\\[1pt]
+\texttt{binary\_path} \,$\cdot$\, \texttt{entrypoint\{name,addr\}} \,$\cdot$\,
+\texttt{summary} \,$\cdot$\, \texttt{changes[]} \,$\cdot$\,
+\texttt{declared\_types[]} \,$\cdot$\,
+\texttt{renamed\_functions[]} \,$\cdot$\,
+\texttt{renamed\_globals[]} \,$\cdot$\,
+\texttt{function\_semantics[]} \,$\cdot$\,
+\texttt{status}$\in$\{success,partial,failed\} \,$\cdot$\,
+\texttt{errors[]} \,$\cdot$\, \texttt{warnings[]}%
+};
+\node[section, fill=red!10, below=0pt of schema] (cannot) {%
+\textbf{Di luar batas tahap} (ditegakkan oleh permukaan alat, bukan oleh \textit{system prompt} saja):\\[1pt]
+{\color{red!60!black}\textbf{$\times$}}~menulis \textit{payload} eksploitasi \quad
+{\color{red!60!black}\textbf{$\times$}}~mengakses \textit{debugger} \quad
+{\color{red!60!black}\textbf{$\times$}}~memodifikasi \textit{byte} program%
+};
+\end{tikzpicture}
+\caption{Kartu agen tahap~1 (\textit{Readability Improver Agent}).
+Permukaan alat dibatasi pada operasi rekayasa balik statis: tiga
+alat utilitas (linux, eksekusi kode, validator laporan RE) dan satu
+MCP server (IDA Pro MCP) yang menyediakan kapabilitas \textit{rename},
+komentar, deklarasi tipe, navigasi, dan inspeksi data; tiga alat
+ekspor batch dipanggil oleh kode orkestrasi setelah tahap selesai.
+Alat eksploitasi dan \textit{debugger} sengaja tidak dihadirkan
+sehingga batas tahap dijamin oleh permukaan alat, bukan hanya oleh
+instruksi. Keluaran agen divalidasi terhadap skema Pydantic
+\texttt{ReadabilityImprovementReport} sebelum ekspor artefak dimulai.}
+\label{fig:agent-readability}
+\end{figure}
 Tugasnya adalah memperbaiki \textit{pseudocode} IDA Pro tanpa mengubah semantik
 program: mengganti nama fungsi, global, variabel lokal, dan variabel \textit{stack};
 mendeklarasikan dan menerapkan tipe; serta menambahkan komentar singkat pada bagian
@@ -208,10 +262,63 @@ jumlah total fungsi biner dan dapat dikontrol secara inkremental.
 \subsection{Agen Analisis Kerentanan dan Rantai Serangan}
 
 Agen analisis kerentanan adalah tahap kedua dalam pipeline.
+Gambar~\ref{fig:agent-vuln} merangkum permukaan alat, skema laporan
+kerentanan, dan batas tahap yang dijaga oleh agen ini.
 Permukaan alatnya meliputi pembaca artefak rekayasa balik tahap pertama, kemampuan
 navigasi dan inspeksi IDA Pro MCP, perintah Linux umum (seperti \texttt{file},
 \texttt{checksec}, \texttt{strings}), dan eksekusi kode ringan untuk menghitung
 \textit{offset} atau memeriksa mitigasi.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    font=\scriptsize,
+    section/.style={draw=black!55, thick, align=left,
+        text width=7.4cm, inner sep=4pt}
+]
+\node[section, fill=blue!10] (hdr) at (0,0) {%
+\textbf{Tahap 2 \,$\bullet$\, Vulnerability Attack Chain Agent}\\[1pt]
+\itshape Menurunkan hipotesis kerentanan dan rantai serangan dari artefak rekayasa balik yang stabil%
+};
+\node[section, fill=gray!10, below=0pt of hdr] (tools) {%
+\textbf{Alat (\textit{tool belt}):}\\
+\texttt{generic\_linux\_command} (\textit{file}, \textit{checksec}, \textit{strings}) \,$\bullet$\,
+\texttt{execute\_code}\\[2pt]
+\textbf{MCP server:} IDA Pro MCP \textit{(read-only)}\\
+\itshape (hanya navigasi dan inspeksi; tidak menerima \texttt{rename},
+komentar, atau penerapan tipe agar tahap~2 tidak mengubah keadaan
+basis data IDA yang sudah distabilkan tahap~1)%
+};
+\node[section, fill=yellow!18, below=0pt of tools] (schema) {%
+\textbf{Skema keluaran Pydantic} \texttt{VulnerabilityAttackChainReport}:\\[1pt]
+\texttt{identified\_vulnerabilities[]} \,$\cdot$\,
+\texttt{checksec\{arch,relro,canary,nx,pie\}} \,$\cdot$\,
+\texttt{seccomp\{detected,allowed[],blocked[]\}} \,$\cdot$\,
+\texttt{exploitation\_primitives[]} \,$\cdot$\,
+\texttt{mitigation\_impact} \,$\cdot$\,
+\texttt{attack\_chain[]} \,$\cdot$\,
+\texttt{function\_reviews[]} \,$\cdot$\,
+\texttt{candidate\_direct\_goal\_targets[]} \,$\cdot$\,
+\texttt{coverage}%
+};
+\node[section, fill=red!10, below=0pt of schema] (cannot) {%
+\textbf{Di luar batas tahap} (ditegakkan oleh permukaan alat, bukan oleh \textit{system prompt} saja):\\[1pt]
+{\color{red!60!black}\textbf{$\times$}}~menulis \textit{payload} akhir \quad
+{\color{red!60!black}\textbf{$\times$}}~mengidentifikasi gadget konkret \quad
+{\color{red!60!black}\textbf{$\times$}}~menghitung \textit{offset} presisi \quad
+{\color{red!60!black}\textbf{$\times$}}~menjalankan kode eksploitasi%
+};
+\end{tikzpicture}
+\caption{Kartu agen tahap~2 (\textit{Vulnerability Attack Chain Agent}).
+Permukaan alat sengaja dibatasi pada inspeksi dan navigasi IDA Pro MCP
+(tanpa kemampuan modifikasi basis data) ditambah perintah Linux untuk
+\texttt{checksec}, \texttt{strings}, dan utilitas terkait. Tahap ini
+hanya menghasilkan hipotesis terstruktur---bukan kode eksploitasi---agar
+kegagalan tahap~3 selalu dapat ditelusuri kembali ke hipotesis yang
+salah klasifikasi atau ke ketidakcocokan antara hipotesis statis dan
+observasi \textit{runtime}.}
+\label{fig:agent-vuln}
+\end{figure}
 Tugasnya adalah mengidentifikasi kerentanan, menilai dampak mitigasi seperti RELRO,
 NX, \textit{canary}, PIE, dan \textit{seccomp}, menurunkan \textit{primitive}
 eksploitasi, dan memilih satu rantai serangan yang paling masuk akal.
@@ -233,10 +340,95 @@ fungsi penting yang salah diklasifikasikan.
 \subsection{Agen Eksploitasi dan Debugging}
 
 Agen eksploitasi adalah tahap ketiga dalam pipeline.
+Gambar~\ref{fig:agent-exploit} merangkum permukaan alat, tiga mode kerja,
+skema keluaran, dan batas tahap yang dijaga oleh agen ini.
 Permukaan alatnya adalah artefak tahap sebelumnya, alat \textit{probe} proses,
 GDB MCP, pembuat kerangka eksploitasi berbasis \textit{pwntools}, dan \textit{runner}
 skrip eksploitasi---tidak lagi memuat alat modifikasi basis data IDA, sehingga
 agen ini bekerja pada eksekusi proses dan bukan pada representasi statis.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    font=\scriptsize,
+    section/.style={draw=black!55, thick, align=left,
+        text width=7.4cm, inner sep=4pt},
+    modepanel/.style={draw=black!50, thick, align=left,
+        text width=2.35cm, inner sep=3pt, font=\tiny}
+]
+\node[section, fill=blue!10] (hdr) at (0,0) {%
+\textbf{Tahap 3 \,$\bullet$\, Pwn Exploiter Agent}\\[1pt]
+\itshape Memvalidasi hipotesis tahap~2 dengan bukti \textit{runtime} dan menghasilkan eksploitasi kanonik%
+};
+\node[section, fill=gray!10, below=0pt of hdr] (tools) {%
+\textbf{Alat (\textit{tool belt}):}\\
+\texttt{generic\_linux\_command} \,$\bullet$\,
+\texttt{probe\_start} \,$\bullet$\,
+\texttt{probe\_interact}\\
+\texttt{exploit\_generate\_scaffold} \,$\bullet$\,
+\texttt{exploit\_run}\\[2pt]
+\textbf{MCP server:} GDB MCP \itshape (sesi debug, \textit{breakpoint},
+register, \textit{backtrace}, evaluasi ekspresi melalui GDB/MI)\\[2pt]
+\textbf{Pembersihan:} \texttt{terminate\_active\_probe\_session()}
+dipanggil otomatis oleh \textit{agent hooks} pada \texttt{on\_start}/\texttt{on\_end}
+agar sesi probe tidak bocor antar pemanggilan%
+};
+\node[section, fill=orange!10, below=0pt of tools] (modes) {%
+\textbf{Tiga mode kerja terpisah:}\\[2pt]
+\begin{tikzpicture}[font=\tiny]
+\node[modepanel, fill=orange!15] (mp) {%
+\textbf{Probe mode}\\
+mempelajari \textit{prompt}, menu, model interaksi target\\
+$\rightarrow$ probe tools};
+\node[modepanel, fill=orange!15, right=2pt of mp] (md) {%
+\textbf{Debug mode}\\
+menjawab pertanyaan eksploitasi konkret (RIP, \textit{leak}, \textit{crash})\\
+$\rightarrow$ GDB MCP};
+\node[modepanel, fill=orange!15, right=2pt of md] (mr) {%
+\textbf{Exploit-run}\\
+menjalankan skrip eksploitasi kanonik terhadap target\\
+$\rightarrow$ \texttt{exploit\_run}};
+\end{tikzpicture}%
+};
+\node[section, fill=yellow!18, below=0pt of modes] (schema) {%
+\textbf{Skema keluaran ke orkestrator} \texttt{Stage3FinalResult}:\\[1pt]
+\texttt{status}$\in$\{success,partial,failed\} \,$\cdot$\,
+\texttt{summary} \,$\cdot$\,
+\texttt{solve\_script\_path} \,$\cdot$\,
+\texttt{exploit\_report\_path} \,$\cdot$\,
+\texttt{writeup\_path} \,$\cdot$\,
+\texttt{flag\_output\_path?} \,$\cdot$\,
+\texttt{consistency\_verified}\\[2pt]
+\textbf{Artefak fisik yang divalidasi:} \texttt{solve.py},
+\texttt{exploit\_report.json} (skema \texttt{ExploitReport} yang lebih kaya:
+\texttt{stage2\_hypothesis}, \texttt{stage3\_assessment},
+\texttt{target\_analysis}, \texttt{exploit\_strategy},
+\texttt{execution\_result}, \texttt{consistency\_check}),
+\texttt{writeup.md}, \texttt{flag\_output.txt} \textit{(hanya bila} status=success\textit{)}%
+};
+\node[section, fill=red!10, below=0pt of schema] (cannot) {%
+\textbf{Di luar batas tahap}:\\[1pt]
+{\color{red!60!black}\textbf{$\times$}}~mengubah \texttt{vulnerability\_report.json}
+milik tahap~2 \textit{(kebijakan satu arah)} \quad
+{\color{red!60!black}\textbf{$\times$}}~memodifikasi basis data IDA \textit{(IDA Pro MCP tidak terhubung)} \quad
+{\color{red!60!black}\textbf{$\times$}}~mendeklarasikan \textit{success} tanpa
+\texttt{flag\_output.txt} yang valid%
+};
+\end{tikzpicture}
+\caption{Kartu agen tahap~3 (\textit{Pwn Exploiter Agent}).
+Permukaan alat berfokus pada eksekusi proses: \textit{probe}, GDB MCP,
+pembuat kerangka, dan \textit{runner} eksploitasi. IDA Pro MCP sengaja
+tidak terhubung agar tahap ini tidak dapat memodifikasi basis data
+yang sudah distabilkan tahap~1. Tiga mode kerja terpisah---\textit{probe},
+\textit{debug}, dan \textit{exploit-run}---mencegah agen mencampurkan
+eksplorasi interaksi, validasi \textit{debugger}, dan pengujian
+eksploitasi akhir dalam satu sesi yang tidak terstruktur. Skema keluaran
+\texttt{Stage3FinalResult} hanya memuat referensi artefak; bukti
+keberhasilan ditegakkan oleh \textit{wrapper} orchestrator yang
+memvalidasi keberadaan dan konsistensi artefak fisik termasuk
+\texttt{flag\_output.txt}.}
+\label{fig:agent-exploit}
+\end{figure}
 Agen ini menerima artefak rekayasa balik dan laporan kerentanan, lalu memvalidasi
 apakah hipotesis tahap kedua terbukti ketika program dijalankan.
 Jika hipotesis tidak sesuai dengan bukti \textit{runtime}, agen boleh melakukan

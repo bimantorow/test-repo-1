@@ -22,6 +22,8 @@ Arsitektur CAI dalam dokumentasi proyeknya dijelaskan melalui pilar utama
 \textit{Agents}, \textit{Tools}, \textit{Handoffs}, \textit{Patterns},
 \textit{Turns}, \textit{Tracing}, \textit{Guardrails}, dan HITL
 \cite{aliasrobotics_cai_2025}.
+Gambar~\ref{fig:cai-architecture} merangkum hubungan antar pilar tersebut
+mengikuti dokumentasi resmi CAI.
 \textit{Agents} mendefinisikan perilaku unit kerja berbasis LLM.
 \textit{Tools} memberi agen kemampuan untuk bertindak terhadap lingkungan.
 \textit{Handoffs} dan \textit{Patterns} mengatur koordinasi antar agen.
@@ -30,6 +32,85 @@ bertindak, sedangkan \textit{Tracing} dan \textit{Guardrails} membantu
 observabilitas serta pembatasan perilaku berisiko.
 Struktur ini sesuai dengan kebutuhan penelitian karena pwn membutuhkan
 koordinasi beberapa kemampuan khusus, bukan satu percakapan monolitik.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.85\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\scriptsize,
+    >=Latex,
+    pillar/.style={draw, rounded corners=2pt, thick, fill=blue!8,
+        minimum width=2.0cm, minimum height=0.85cm, align=center},
+    pillarsec/.style={draw, rounded corners=2pt, thick, fill=blue!4,
+        minimum width=2.0cm, minimum height=0.85cm, align=center},
+    external/.style={draw, rounded corners=2pt, thick, fill=red!6, dashed,
+        minimum width=1.9cm, minimum height=0.85cm, align=center},
+    tool/.style={draw, rounded corners=2pt, thick, fill=green!8,
+        minimum width=1.7cm, minimum height=0.65cm, align=center,
+        font=\tiny\ttfamily},
+    biarr/.style={<->, thick},
+    arr/.style={->, thick}
+]
+
+% Top row: HITL <-> Turns
+\node[pillar] (handoffs) {Handoffs};
+\node[pillar, left=10mm of handoffs] (patterns) {Patterns};
+\node[pillar, right=10mm of handoffs] (agents) {Agents};
+\node[external, right=10mm of agents] (llms) {LLMs};
+
+% HITL/Turns row above
+\node[pillar, above=10mm of handoffs, xshift=-12mm] (hitl) {HITL};
+\node[pillarsec, right=14mm of hitl] (turns) {Turns};
+
+% Lower row
+\node[pillarsec, below=10mm of patterns] (extensions) {Extensions};
+\node[pillarsec, below=10mm of handoffs] (tracing) {Tracing};
+\node[pillar, below=10mm of agents] (tools) {Tools};
+\node[pillar, below=10mm of llms] (guardrails) {Guardrails};
+
+% Bottom-row example built-in tools
+\node[tool, below=14mm of tools, xshift=-28mm] (linuxcmd) {LinuxCmd};
+\node[tool, right=3mm of linuxcmd] (websearch) {WebSearch};
+\node[tool, right=3mm of websearch] (code) {Code};
+\node[tool, right=3mm of code] (sshtunnel) {SSHTunnel};
+
+\coordinate (toolsjunction) at ($(tools.south)+(0,-6mm)$);
+
+% Top arrows
+\draw[biarr] (hitl) -- (turns);
+\draw[arr] (hitl) -- (handoffs);
+% Middle horizontal
+\draw[biarr] (patterns) -- (handoffs);
+\draw[biarr] (handoffs) -- (agents);
+\draw[biarr] (agents) -- (llms);
+% Vertical
+\draw[biarr] (handoffs) -- (tracing);
+\draw[arr] (agents) -- (tools);
+% Lower horizontal
+\draw[biarr] (extensions) -- (tracing);
+\draw[biarr] (tools) -- (guardrails);
+% Tools fan-out
+\draw[thick] (tools.south) -- (toolsjunction);
+\draw[arr] (toolsjunction) -| (linuxcmd.north);
+\draw[arr] (toolsjunction) -| (websearch.north);
+\draw[arr] (toolsjunction) -| (code.north);
+\draw[arr] (toolsjunction) -| (sshtunnel.north);
+
+\end{tikzpicture}
+}%
+\caption{Arsitektur \textit{Cybersecurity AI} (CAI) yang menjadi infrastruktur
+dasar Pwn-Agent. Delapan pilar utama---\textit{Agents}, \textit{Tools},
+\textit{Handoffs}, \textit{Patterns}, \textit{Turns}, \textit{Tracing},
+\textit{Guardrails}, dan HITL---mengatur perilaku, koordinasi, dan
+pengawasan agen. Komponen LLMs (kotak putus-putus) berada di luar CAI dan
+dihubungkan melalui antarmuka model. \textit{Tools} memuat pustaka
+kapabilitas bawaan---contohnya \texttt{LinuxCmd}, \texttt{WebSearch},
+\texttt{Code}, dan \texttt{SSHTunnel}---yang dapat dipanggil agen sesuai
+tugasnya. Pwn-Agent menambahkan kapabilitas khusus pwn melalui MCP server
+yang dijelaskan pada subbagian berikutnya. Diadaptasi dari dokumentasi
+proyek CAI~\cite{aliasrobotics_cai_2025}.}
+\label{fig:cai-architecture}
+\end{figure*}
 
 Dalam implementasi untuk penelitian ini, sebuah agen didefinisikan sebagai
 objek yang memiliki nama, deskripsi, instruksi, model, daftar alat, daftar
@@ -50,6 +131,117 @@ Alat tahap seperti \texttt{run\_readability\_stage},
 juga merupakan fungsi yang didefinisikan dalam proyek penelitian ini;
 ketiganya memanfaatkan mekanisme runner CAI untuk membungkus agen spesialis
 sebagai alat bertipe dengan skema masukan dan keluaran yang eksplisit.
+Gambar~\ref{fig:cai-pwnagent-boundary} merangkum batas antara komponen yang
+disediakan CAI dan komponen yang ditambahkan Pwn-Agent.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\scriptsize,
+    >=Latex,
+    caibox/.style={draw, rounded corners=3pt, thick, fill=blue!4,
+        inner sep=10pt},
+    pillar/.style={draw, rounded corners=2pt, very thick, fill=blue!8,
+        minimum width=3.0cm, minimum height=0.95cm, align=center},
+    contribAgent/.style={draw, rounded corners=2pt, thick, fill=green!10,
+        minimum width=4.6cm, minimum height=0.7cm, align=center,
+        font=\scriptsize},
+    contribTool/.style={draw, rounded corners=2pt, thick, fill=orange!12,
+        minimum width=3.4cm, minimum height=0.7cm, align=center,
+        font=\scriptsize},
+    contribWrap/.style={draw, rounded corners=2pt, thick, fill=yellow!18,
+        minimum width=5.0cm, minimum height=0.7cm, align=center,
+        font=\scriptsize\ttfamily},
+    external/.style={draw, rounded corners=2pt, thick, dashed,
+        fill=cyan!8, minimum width=3.4cm, minimum height=0.95cm,
+        align=center, font=\scriptsize},
+    boundary/.style={draw, rounded corners=4pt, very thick, dashed,
+        color=orange!70!black, inner sep=8pt},
+    externalboundary/.style={draw, rounded corners=4pt, very thick, dashed,
+        color=cyan!55!black, inner sep=8pt},
+    arr/.style={->, thick}
+]
+
+% Top: CAI pillars row
+\node[pillar] (caiAgents) {Agents};
+\node[pillar, right=14mm of caiAgents] (caiTools) {Tools};
+\node[pillar, right=14mm of caiTools] (caiHandoffs) {Handoffs / Runner};
+
+\begin{scope}[on background layer]
+\node[draw, rounded corners=3pt, thick, fill=blue!4, inner sep=10pt,
+    fit=(caiAgents)(caiTools)(caiHandoffs)] (caiwrapper) {};
+\end{scope}
+
+\node[font=\scriptsize\bfseries, text=blue!55!black,
+    anchor=south west]
+    at ([xshift=2mm,yshift=1pt]caiwrapper.north west)
+    {Disediakan CAI};
+
+% Middle: third-party MCP servers (integrated, not authored)
+\node[external, below=15mm of caiTools] (idamcp) {%
+IDA Pro MCP\\[-2pt]{\tiny\itshape\cite{mrexodia_ida_pro_mcp_2026}}};
+\node[external, below=2mm of idamcp] (gdbmcp) {%
+GDB MCP\\[-2pt]{\tiny\itshape\cite{stelter_gdb_mcp_2026}}};
+
+\begin{scope}[on background layer]
+\node[externalboundary, fit=(idamcp)(gdbmcp)] (mcpbox) {};
+\end{scope}
+
+\node[font=\scriptsize\bfseries, text=cyan!55!black,
+    anchor=south west]
+    at ([xshift=2mm,yshift=1pt]mcpbox.north west)
+    {Integrasi pihak ketiga};
+
+% Bottom: Pwn-Agent contributions
+\node[contribAgent, below=44mm of caiAgents] (orch) {Pwn Orchestrator Agent};
+\node[contribAgent, below=2mm of orch] (readab) {Readability Improver Agent};
+\node[contribAgent, below=2mm of readab] (vuln) {Vulnerability Attack Chain Agent};
+\node[contribAgent, below=2mm of vuln] (exploit) {Pwn Exploiter Agent};
+
+% Pwn-Agent runtime tool (wrapper around pwntools)
+\node[contribTool, below=44mm of caiTools] (probetool) {Probe / pwntools runtime};
+
+% Pwn-Agent wrapper delegation column
+\node[contribWrap, below=44mm of caiHandoffs] (rs1) {run\_readability\_stage};
+\node[contribWrap, below=2mm of rs1] (rs2) {run\_vulnerability\_analysis\_stage};
+\node[contribWrap, below=2mm of rs2] (rs3) {run\_exploit\_stage};
+
+% Arrows from each CAI pillar to first item in each downstream column
+\draw[arr] (caiAgents) -- (orch.north);
+\draw[arr] (caiTools) -- (idamcp.north);
+\draw[arr] (caiHandoffs) -- (rs1.north);
+
+% Boundary fitting only the items contributed by this research
+\begin{scope}[on background layer]
+\node[boundary, fit=(orch)(exploit)(probetool)(rs1)(rs3)] (boundbox) {};
+\end{scope}
+
+\node[font=\scriptsize\bfseries, text=orange!60!black,
+    anchor=south west]
+    at ([xshift=2mm,yshift=1pt]boundbox.north west)
+    {Kontribusi Pwn-Agent};
+
+\end{tikzpicture}
+}%
+\caption{Tiga lapisan komponen sistem Pwn-Agent. Lapisan atas (latar biru
+solid) memuat tiga pilar CAI yang diperluas dalam penelitian ini. Lapisan
+tengah (latar biru muda, garis putus-putus) memuat dua MCP server pihak
+ketiga yang diintegrasikan tanpa dimodifikasi: IDA Pro
+MCP~\cite{mrexodia_ida_pro_mcp_2026} dan GDB
+MCP~\cite{stelter_gdb_mcp_2026}; keduanya disambungkan melalui konfigurasi
+lingkungan dan bukan merupakan kontribusi kode penelitian ini. Lapisan
+bawah (latar oranye, garis putus-putus) memuat komponen yang
+diimplementasikan sebagai kontribusi penelitian: empat agen spesialis
+(hijau), pembungkus \textit{runtime} berbasis \textit{pwntools} (oranye),
+dan tiga \textit{wrapper} delegasi tahap (kuning, gaya
+\texttt{ttfamily}). \textit{Wrapper} tahap secara teknis didaftarkan
+sebagai \texttt{function\_tool} CAI yang internalnya memanggil
+\texttt{Runner.run} pada agen spesialis---bukan \textit{handoff} asli
+CAI---agar delegasi lebih ketat dan kontrak masukan/keluaran setiap tahap
+dapat ditegakkan oleh validasi skema Pydantic.}
+\label{fig:cai-pwnagent-boundary}
+\end{figure*}
 
 \subsection{Delegasi dan Handoff}
 
