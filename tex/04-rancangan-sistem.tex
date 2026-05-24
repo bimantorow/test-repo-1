@@ -17,6 +17,11 @@ by runtime evidence on the payload under test.
 When the three concerns are merged, an agent is more likely to carry
 forward stale assumptions, repeat irrelevant analysis, or treat a
 static hypothesis as if it were a runtime fact.
+This framing follows the narrower lesson from recent agent-scaling
+work: multi-agent coordination helps only when the coordination
+structure matches the task structure, and centralized verification is
+valuable because it can limit unchecked error propagation
+\cite{kim_scaling_agent_systems_2026}.
 
 In response, Pwn-Agent distributes the work across three specialist
 agents: a readability-refinement agent, a vulnerability and
@@ -517,8 +522,23 @@ on pseudocode quality, the analysis agent focuses on vulnerabilities
 and mitigations, and the exploitation agent focuses on runtime
 evidence and exploit implementation.
 
-This approach reduces the likelihood that an agent will drift into
-work that is not its responsibility.
+The intended benefit is not the role label itself, since the underlying
+LLM can remain the same across stages.
+The benefit comes from changing what each stage can see, which tools it
+can invoke, what artifact it must emit, and which validation rule blocks
+progress.
+This matches the motivation of modular agent architectures such as
+MASAI, which separate complex tasks into sub-agents with well-defined
+objectives to reduce extraneous context, and MetaGPT, which uses
+standardized procedures and intermediate artifacts to make multi-agent
+workflows more coherent
+\cite{arora_masai_2024,hong_metagpt_2024}.
+In Pwn-Agent, these ideas are specialized for \textit{pwn}: Stage~1
+controls the static representation, Stage~2 produces a vulnerability
+hypothesis, and Stage~3 tests that hypothesis against runtime evidence.
+
+This approach reduces the likelihood that an agent will drift into work
+that is not its responsibility.
 The inter-stage artifacts also make the pipeline easier to audit; when
 an exploit fails, the researcher can investigate whether the cause was
 unclear decompilation, a mistaken vulnerability analysis, or
@@ -526,5 +546,5 @@ insufficient runtime validation.
 The contribution of this design is not the claim that multi-agent
 systems are always better than a single agent; it is the claim that
 \textit{pwn} has natural stages with distinct evidence standards, so
-context separation is not merely an optimization but an architectural
-requirement.
+context separation is treated as a core architectural hypothesis for
+the harness tested in this paper.

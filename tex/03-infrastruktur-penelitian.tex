@@ -6,6 +6,21 @@ the \textit{Pwn Orchestrator Agent} actually invokes.
 Built-in CAI agents that do not appear in this flow are not counted as
 contributions of this research.
 
+This paper uses the term \textit{agent} for an LLM-backed work unit that
+can reason over a task state, invoke tools, and update its behavior from
+tool or environment feedback \cite{kim_scaling_agent_systems_2026}.
+A \textit{multi-agent pipeline} is therefore not merely a longer prompt
+with role labels, but a system in which more than one such work unit is
+connected through an orchestration policy and explicit information flow.
+The term \textit{harness} refers to the runtime layer around the model
+that determines how calls, tools, handoffs, state updates, validation
+gates, and artifact contracts are organized
+\cite{pan_natural_language_harnesses_2026}.
+In Pwn-Agent, the harness is the combination of CAI runner behavior,
+stage wrapper functions, MCP tool surfaces, schema validation, lifecycle
+cleanup, and file-system artifacts that constrain how each LLM-backed
+agent can act.
+
 \subsection{Cybersecurity AI}
 
 Cybersecurity AI (CAI) is an open-source framework for building

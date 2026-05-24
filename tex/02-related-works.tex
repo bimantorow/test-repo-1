@@ -51,6 +51,44 @@ readable decompilation input, separated agent contexts, and explicit
 runtime evidence make \textit{pwn} exploitation reasoning more auditable
 and easier to validate.
 
+\subsection{Agent Architecture and Harness Design}
+
+Recent work on agent-system architecture provides a useful caution for
+this paper's multi-agent claim.
+The relevant comparison is not whether multiple LLM instances are
+intrinsically superior to one LLM instance, but whether a task's
+structure benefits from decomposition, separate context, and
+verification.
+Kim et al.\ define agentic tasks as tasks that require sustained
+interaction with an environment, iterative information gathering under
+partial observability, and adaptation from feedback; their controlled
+evaluation further shows that multi-agent systems can either improve or
+degrade performance depending on task structure, tool burden, and
+coordination topology \cite{kim_scaling_agent_systems_2026}.
+By analogy, this provides a useful design lens for \textit{pwn}: the
+solver does not observe all necessary state from the binary alone and
+must repeatedly move between static representation, exploit hypothesis,
+and runtime feedback.
+
+Modular and multi-agent software-engineering systems make a related
+point at the level of design pattern.
+MASAI decomposes software-engineering tasks into sub-agents with
+well-defined objectives and argues that modularization can avoid long
+trajectories with extraneous context \cite{arora_masai_2024}.
+MetaGPT similarly uses standardized procedures and intermediate
+artifacts to reduce the inconsistency that can arise when LLM calls are
+naively chained \cite{hong_metagpt_2024}.
+Harness-oriented work pushes the same idea from agent roles to runtime
+structure: Pan et al.\ describe an agent harness as the external
+execution system around a model that organizes calls, handoffs, state
+updates, validation gates, and artifact contracts
+\cite{pan_natural_language_harnesses_2026}.
+These results support the architectural stance taken in Pwn-Agent only
+under a narrow interpretation: the pipeline is justified as a
+centralized, artifact-gated harness for a decomposable \textit{pwn}
+workflow, not as a general claim that adding agents improves all CTF
+solving.
+
 \subsection{Automatic Exploit Generation}
 
 The pre-LLM line of \textit{automatic exploit generation} (AEG) research
@@ -70,6 +108,14 @@ PwnGPT is the closest related work in technical terms because it focuses
 on \textit{automatic exploit generation} for \textit{pwn} and shows that
 a more structured presentation of input helps LLMs more than direct
 prompting with raw context \cite{peng_pwngpt_2025}.
+It is also important because it decomposes the human exploit process
+into key capabilities including security-information analysis,
+vulnerability location, exploit-chain construction, and exploit-code
+generation.
+Its results show that LLMs are comparatively strong at security
+information analysis and code generation, but weaker at vulnerability
+location and complex exploit-chain construction
+\cite{peng_pwngpt_2025}.
 This result supports the premise of the present work that the quality of
 the program representation shapes LLM reasoning.
 The difference is that Pwn-Agent makes decompilation readability
@@ -81,6 +127,37 @@ with a benchmark of 100 binary-exploitation challenges for LLMs
 \cite{cristea_ctfpwn100_2025}, but that benchmark assesses overall
 performance and does not yet separate the effect of decompilation
 readability from dynamic validation.
+
+The educational \textit{pwn} literature reaches a compatible conclusion
+from the perspective of human learning.
+Nelson and Shoshitaishvili frame binary exploitation as the integration
+of reverse engineering, memory errors, return-oriented programming,
+dynamic allocator misuse, sandboxing, kernel behavior, and debugging
+\cite{nelson_pwn_2024}.
+They also observe that debugging and introspection tools such as GDB and
+strace can become a separate barrier when learners cannot tell whether
+a failed exploit reflects a bug in the exploit or a bug in their
+understanding of the vulnerability \cite{nelson_pwn_2024}.
+Trace-oriented cybersecurity datasets provide a stronger empirical
+basis for treating CTF solving as a sequence of observable artifacts.
+Pal et al.\ construct CTFW from CTF write-ups, retaining 3154 documents
+with sentence-type and flow-structure annotations for recovering action
+and information flows from procedural security text
+\cite{pal_constructing_2021}.
+Their formulation treats write-ups as records in which observations,
+actions, code, and exploit steps can be linked into paths.
+Svabensky et al.\ provide complementary command-level evidence through a
+dataset of 13,446 Bash, ZSH, and Metasploit shell commands collected
+from 175 participants across 27 hands-on cybersecurity training sessions
+\cite{svabensky_dataset_2021}.
+These sources still do not establish a single universal expert
+workflow, but they make the paper's workflow claim less dependent on
+author intuition alone.
+Together with PwnGPT and the \textit{pwn} education literature, they
+support a recurring solve pattern: inspect the binary and mitigations,
+build a usable program representation, locate the vulnerability,
+construct an attack chain, implement an exploit, and use runtime
+feedback to revise or validate the exploit.
 
 This work does not attempt to supplant general AEG.
 Its unit of problem is narrower; the contribution is to prepare the
@@ -125,14 +202,16 @@ before vulnerability analysis begins.
 
 \subsection{Positioning Pwn-Agent}
 
-Each of the four lines of work just discussed addresses one aspect of
+The work just discussed addresses several aspects of
 the LLM-based \textit{pwn} problem.
 Benchmarks and evaluation environments measure performance across
-categories; CTF agent systems work on planning and interfaces; LLM-based
-AEG such as PwnGPT shows the value of structured input; and the
-decompilation literature maps readability as a problem in its own
-right.
-What remains unbridged is the integration of these four directions into
+categories; CTF agent systems work on planning and interfaces;
+agent-architecture work explains when decomposition and harness design
+are useful; trace-oriented CTF datasets make solver procedure more
+observable; LLM-based AEG such as PwnGPT shows the value of structured
+input; and the decompilation literature maps readability as a problem in
+its own right.
+What remains unbridged is the integration of these directions into
 a single auditable \textit{pwn} flow.
 Pwn-Agent takes that position with three explicit evidence-control
 points: decompilation readability refinement as an input-quality
