@@ -18,10 +18,17 @@ When the three concerns are merged, an agent is more likely to carry
 forward stale assumptions, repeat irrelevant analysis, or treat a
 static hypothesis as if it were a runtime fact.
 This framing follows the narrower lesson from recent agent-scaling
-work: multi-agent coordination helps only when the coordination
-structure matches the task structure, and centralized verification is
-valuable because it can limit unchecked error propagation
+work: multi-agent coordination helps only when its structure matches
+the task structure, and uncontrolled coordination can amplify rather
+than reduce errors in tool-heavy tasks
 \cite{kim_scaling_agent_systems_2026}.
+This three-stage structure additionally tracks the multi-phase model
+that cognitive task analyses report for expert reverse-engineering
+practice, in which static methods dominate program comprehension while
+runtime methods are reserved for validating the hypotheses formed
+earlier \cite{votipka_observational_2020}, with mitigation handling
+appearing as a separable activity in attack workflow against protected
+code \cite{ceccato_protected_2017}.
 
 In response, Pwn-Agent distributes the work across three specialist
 agents: a readability-refinement agent, a vulnerability and

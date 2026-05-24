@@ -12,14 +12,17 @@ tool or environment feedback \cite{kim_scaling_agent_systems_2026}.
 A \textit{multi-agent pipeline} is therefore not merely a longer prompt
 with role labels, but a system in which more than one such work unit is
 connected through an orchestration policy and explicit information flow.
-The term \textit{harness} refers to the runtime layer around the model
-that determines how calls, tools, handoffs, state updates, validation
-gates, and artifact contracts are organized
+The term \textit{harness} refers to the runtime layer surrounding
+model invocations that determines how calls, tools, handoffs, state
+updates, validation gates, and artifact contracts are organized
 \cite{pan_natural_language_harnesses_2026}.
 In Pwn-Agent, the harness is the combination of CAI runner behavior,
 stage wrapper functions, MCP tool surfaces, schema validation, lifecycle
 cleanup, and file-system artifacts that constrain how each LLM-backed
 agent can act.
+This view is consistent with the broader push toward declarative, typed
+LLM pipelines whose components communicate through explicit interfaces
+rather than ad-hoc string outputs \cite{khattab_dspy_2024}.
 
 \subsection{Cybersecurity AI}
 

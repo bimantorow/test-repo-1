@@ -65,19 +65,30 @@ partial observability, and adaptation from feedback; their controlled
 evaluation further shows that multi-agent systems can either improve or
 degrade performance depending on task structure, tool burden, and
 coordination topology \cite{kim_scaling_agent_systems_2026}.
-By analogy, this provides a useful design lens for \textit{pwn}: the
+By analogy, this is a useful design lens for \textit{pwn}: the
 solver does not observe all necessary state from the binary alone and
 must repeatedly move between static representation, exploit hypothesis,
 and runtime feedback.
 
+At the prompt level, this is reinforced by mechanism-level findings:
+longer contexts degrade reasoning even when the relevant information is
+present \cite{liu_lost_2024}, and irrelevant context can further
+distract reasoning regardless of length \cite{shi_distracted_2023}.
+Shorter, focused agent contexts are therefore not merely a stylistic
+preference but a known robustness mechanism.
+
 Modular and multi-agent software-engineering systems make a related
-point at the level of design pattern.
+design-pattern argument.
 MASAI decomposes software-engineering tasks into sub-agents with
 well-defined objectives and argues that modularization can avoid long
 trajectories with extraneous context \cite{arora_masai_2024}.
 MetaGPT similarly uses standardized procedures and intermediate
 artifacts to reduce the inconsistency that can arise when LLM calls are
 naively chained \cite{hong_metagpt_2024}.
+AutoGen extends this empirically by reporting that, under the same
+underlying model, decomposing a coding task into a writer agent and a
+safeguard agent improves unsafe-code F1 over a single agent that
+handles both \cite{wu_autogen_2024}.
 Harness-oriented work pushes the same idea from agent roles to runtime
 structure: Pan et al.\ describe an agent harness as the external
 execution system around a model that organizes calls, handoffs, state
@@ -88,6 +99,14 @@ under a narrow interpretation: the pipeline is justified as a
 centralized, artifact-gated harness for a decomposable \textit{pwn}
 workflow, not as a general claim that adding agents improves all CTF
 solving.
+Recent controlled comparisons argue further that under matched
+compute, single-agent systems can match or exceed multi-agent systems
+on multi-hop reasoning, attributing many reported multi-agent gains to
+unaccounted computation and context effects rather than to architectural
+advantage \cite{tran_single_2026}.
+This reinforces that the value of the Pwn-Agent decomposition lies in
+restricted tool surfaces, short stage contexts, and schema-validated
+handoffs rather than in raw agent count.
 
 \subsection{Automatic Exploit Generation}
 
@@ -139,7 +158,8 @@ strace can become a separate barrier when learners cannot tell whether
 a failed exploit reflects a bug in the exploit or a bug in their
 understanding of the vulnerability \cite{nelson_pwn_2024}.
 Trace-oriented cybersecurity datasets provide a stronger empirical
-basis for treating CTF solving as a sequence of observable artifacts.
+basis for viewing CTF solving as an ordered sequence of observable
+steps.
 Pal et al.\ construct CTFW from CTF write-ups, retaining 3154 documents
 with sentence-type and flow-structure annotations for recovering action
 and information flows from procedural security text
@@ -150,14 +170,50 @@ Svabensky et al.\ provide complementary command-level evidence through a
 dataset of 13,446 Bash, ZSH, and Metasploit shell commands collected
 from 175 participants across 27 hands-on cybersecurity training sessions
 \cite{svabensky_dataset_2021}.
-These sources still do not establish a single universal expert
-workflow, but they make the paper's workflow claim less dependent on
-author intuition alone.
-Together with PwnGPT and the \textit{pwn} education literature, they
-support a recurring solve pattern: inspect the binary and mitigations,
-build a usable program representation, locate the vulnerability,
-construct an attack chain, implement an exploit, and use runtime
-feedback to revise or validate the exploit.
+Published cognitive task analyses converge on a multi-phase model of
+expert exploitation.
+Votipka et al.\ derive a three-phase model of reverse engineering from
+observational interviews with practitioners (overview, sub-component
+scanning, and focused experimentation) and find that static methods
+dominate the first two phases while dynamic methods are reserved for
+the third, where earlier hypotheses are validated by runtime
+experimentation \cite{votipka_observational_2020}.
+RE-Mind complements this with quantitative behavioral evidence on 72
+participants, showing that expert reverse engineers visit fewer basic
+blocks and dismiss irrelevant ones within seconds
+\cite{mantovani_remind_2022}.
+Mattei et al.\ decompose pwn into six ordered steps (identify, locate,
+understand, find flag, determine offset, provide payload) and report
+that beginner difficulties cluster sharply by step: \textit{Understand
+vulnerability} is the dominant analysis bottleneck, while
+\textit{Determine offset} and \textit{Provide payload} concentrate
+runtime mistakes such as endianness and GDB output interpretation
+\cite{mattei_struggles_2025}.
+Ceccato et al., studying penetration tests against protected binaries,
+derive a four-activity model (understanding, building the attack, tool
+selection, and working around protections) that is the closest
+existing analogue to mitigation-aware exploitation
+\cite{ceccato_protected_2017}.
+Together with PwnGPT's published task decomposition and the
+\textit{pwn} education literature, these results support a recurring
+solve pattern---inspect the binary and mitigations, build a usable
+program representation, locate the vulnerability, construct an attack
+chain, implement an exploit, and use runtime feedback to revise or
+validate the exploit---in which static reasoning and runtime
+experimentation play distinct roles bound to distinct evidence
+standards.
+
+What remains unpublished is a triangulation of expert pwn workflow
+under live modern mitigations.
+Votipka 2020 studies RE rather than exploitation; Mantovani 2022
+measures RE behavior without mitigations; Mattei 2025 explicitly
+disables system defenses to isolate beginner difficulty; and Ceccato
+2017 addresses commercial code protection rather than the
+memory-safety mitigations (NX, PIE, RELRO, canary, seccomp) that
+govern modern CTF pwn.
+This work is positioned in that gap and operationalizes the
+multi-phase model into an LLM agent pipeline whose stages are bound to
+the corresponding evidence standards.
 
 This work does not attempt to supplant general AEG.
 Its unit of problem is narrower; the contribution is to prepare the
@@ -202,13 +258,13 @@ before vulnerability analysis begins.
 
 \subsection{Positioning Pwn-Agent}
 
-The work just discussed addresses several aspects of
+The lines of work discussed above address several aspects of
 the LLM-based \textit{pwn} problem.
 Benchmarks and evaluation environments measure performance across
 categories; CTF agent systems work on planning and interfaces;
 agent-architecture work explains when decomposition and harness design
-are useful; trace-oriented CTF datasets make solver procedure more
-observable; LLM-based AEG such as PwnGPT shows the value of structured
+are useful; trace-oriented CTF datasets render solver procedures
+empirically observable; LLM-based AEG such as PwnGPT shows the value of structured
 input; and the decompilation literature maps readability as a problem in
 its own right.
 What remains unbridged is the integration of these directions into

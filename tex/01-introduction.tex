@@ -82,6 +82,10 @@ it through process interaction, GDB MCP, and exploit scripts.
 This separation is intended to localize errors at each stage to the
 artifacts that stage produces, rather than scattering them across one long
 conversation history.
+The three-stage structure mirrors observational findings on expert
+reverse engineering, where practitioners apply static methods to build
+program understanding and reserve runtime experimentation to validate
+hypotheses formed earlier \cite{votipka_observational_2020}.
 
 Figure~\ref{fig:intro-evidence-architecture} summarizes the difference
 between a monolithic agent approach and the proposed three-stage
