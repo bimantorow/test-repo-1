@@ -1,37 +1,37 @@
-\section{Infrastruktur Penelitian}
+\section{Research Infrastructure}
 
-Bagian ini menjelaskan infrastruktur perangkat lunak yang digunakan untuk
-membangun sistem agen pwn.
-Fokus pembahasan dibatasi pada CAI, IDA Pro MCP, GDB MCP, dan alat runtime
-yang benar-benar digunakan oleh \textit{Pwn Orchestrator Agent}.
-Agen bawaan CAI yang tidak berada pada alur tersebut tidak dianggap sebagai
-kontribusi penelitian.
+The software infrastructure on which the \textit{pwn} agent system is
+built consists of CAI, IDA Pro MCP, GDB MCP, and the runtime tools that
+the \textit{Pwn Orchestrator Agent} actually invokes.
+Built-in CAI agents that do not appear in this flow are not counted as
+contributions of this research.
 
 \subsection{Cybersecurity AI}
 
-Cybersecurity AI (CAI) adalah kerangka kerja \textit{open-source} untuk
-membangun agen keamanan siber berbasis LLM
+Cybersecurity AI (CAI) is an open-source framework for building
+LLM-based cybersecurity agents
 \cite{aliasrobotics_cai_2025,mayoralvilches_cai_2025}.
-CAI menyediakan abstraksi agen, alat, pola multi-agen, pelacakan eksekusi,
-\textit{guardrails}, dan dukungan \textit{human-in-the-loop}.
-Dalam penelitian ini, CAI digunakan sebagai infrastruktur dasar agar
-pengembangan dapat difokuskan pada rancangan agen pwn, bukan pada pembuatan
-kerangka agen dari awal.
+CAI provides abstractions for agents, tools, multi-agent patterns,
+execution tracing, guardrails, and human-in-the-loop support.
+In the present work, CAI is used as baseline infrastructure so that
+development can focus on \textit{pwn} agent design rather than on
+building an agent framework from scratch.
 
-Arsitektur CAI dalam dokumentasi proyeknya dijelaskan melalui pilar utama
-\textit{Agents}, \textit{Tools}, \textit{Handoffs}, \textit{Patterns},
-\textit{Turns}, \textit{Tracing}, \textit{Guardrails}, dan HITL
-\cite{aliasrobotics_cai_2025}.
-Gambar~\ref{fig:cai-architecture} merangkum hubungan antar pilar tersebut
-mengikuti dokumentasi resmi CAI.
-\textit{Agents} mendefinisikan perilaku unit kerja berbasis LLM.
-\textit{Tools} memberi agen kemampuan untuk bertindak terhadap lingkungan.
-\textit{Handoffs} dan \textit{Patterns} mengatur koordinasi antar agen.
-\textit{Turns} merepresentasikan siklus interaksi sampai agen selesai
-bertindak, sedangkan \textit{Tracing} dan \textit{Guardrails} membantu
-observabilitas serta pembatasan perilaku berisiko.
-Struktur ini sesuai dengan kebutuhan penelitian karena pwn membutuhkan
-koordinasi beberapa kemampuan khusus, bukan satu percakapan monolitik.
+The CAI architecture is described in its project documentation through
+the core pillars \textit{Agents}, \textit{Tools}, \textit{Handoffs},
+\textit{Patterns}, \textit{Turns}, \textit{Tracing}, \textit{Guardrails},
+and HITL \cite{aliasrobotics_cai_2025}.
+Figure~\ref{fig:cai-architecture} summarizes the relations among these
+pillars following the official CAI documentation.
+\textit{Agents} define the behavior of LLM-driven work units.
+\textit{Tools} give agents the ability to act on the environment.
+\textit{Handoffs} and \textit{Patterns} govern coordination across agents.
+\textit{Turns} represent interaction cycles until an agent completes its
+action; \textit{Tracing} and \textit{Guardrails} support observability
+and limit risky behavior.
+This structure fits the needs of the present work because \textit{pwn}
+requires the coordination of several specialized capabilities rather
+than a single monolithic conversation.
 
 \begin{figure*}[t]
 \centering
@@ -98,41 +98,46 @@ koordinasi beberapa kemampuan khusus, bukan satu percakapan monolitik.
 
 \end{tikzpicture}
 }%
-\caption{Arsitektur \textit{Cybersecurity AI} (CAI) yang menjadi infrastruktur
-dasar Pwn-Agent. Delapan pilar utama---\textit{Agents}, \textit{Tools},
-\textit{Handoffs}, \textit{Patterns}, \textit{Turns}, \textit{Tracing},
-\textit{Guardrails}, dan HITL---mengatur perilaku, koordinasi, dan
-pengawasan agen. Komponen LLMs (kotak putus-putus) berada di luar CAI dan
-dihubungkan melalui antarmuka model. \textit{Tools} memuat pustaka
-kapabilitas bawaan---contohnya \texttt{LinuxCmd}, \texttt{WebSearch},
-\texttt{Code}, dan \texttt{SSHTunnel}---yang dapat dipanggil agen sesuai
-tugasnya. Pwn-Agent menambahkan kapabilitas khusus pwn melalui MCP server
-yang dijelaskan pada subbagian berikutnya. Diadaptasi dari dokumentasi
-proyek CAI~\cite{aliasrobotics_cai_2025}.}
+\caption{The Cybersecurity AI (CAI) architecture that serves as the
+baseline infrastructure for Pwn-Agent. The eight core pillars
+(\textit{Agents}, \textit{Tools}, \textit{Handoffs}, \textit{Patterns},
+\textit{Turns}, \textit{Tracing}, \textit{Guardrails}, and HITL) govern
+agent behavior, coordination, and oversight. The LLMs component
+(dashed box) sits outside CAI and is reached through the model
+interface. \textit{Tools} holds a built-in capability library, for
+example \texttt{LinuxCmd}, \texttt{WebSearch}, \texttt{Code}, and
+\texttt{SSHTunnel}, that agents can invoke as needed. Pwn-Agent adds
+\textit{pwn}-specific capabilities through the MCP servers described
+in the following subsections. Adapted from the CAI project
+documentation~\cite{aliasrobotics_cai_2025}.}
 \label{fig:cai-architecture}
 \end{figure*}
 
-Dalam implementasi untuk penelitian ini, sebuah agen didefinisikan sebagai
-objek yang memiliki nama, deskripsi, instruksi, model, daftar alat, daftar
-MCP server, dan keluaran terstruktur bila diperlukan.
-Instruksi agen dimuat dari berkas \textit{prompt}, sedangkan alat dapat
-berasal dari fungsi Python lokal, alat bawaan CAI, atau MCP server.
-Eksekusi agen dilakukan melalui mekanisme runner CAI, sehingga sebuah agen
-dapat dijalankan langsung atau dibungkus sebagai alat bagi agen lain.
+In the implementation built for this work, an agent is defined as an
+object carrying a name, a description, an instruction set, a model, a
+tool list, an MCP-server list, and a structured output schema where
+required.
+Agent instructions are loaded from a prompt file, while tools may
+originate from local Python functions, CAI built-in tools, or MCP
+servers.
+Agent execution proceeds through the CAI runner, so an agent can be
+run directly or wrapped as a tool for use by another agent.
 
-Agen dan alat yang membentuk pipeline pwn dikembangkan sebagai kontribusi
-penelitian ini di atas infrastruktur CAI.
-\textit{Pwn Orchestrator Agent}, \textit{Readability Improver Agent},
-\textit{Vulnerability Attack Chain Agent}, dan \textit{Pwn Exploiter Agent}
-tidak terdapat pada repositori CAI hulu---keempatnya dirancang khusus untuk
-domain pwn dan diimplementasikan dalam proyek penelitian ini.
-Alat tahap seperti \texttt{run\_readability\_stage},
-\texttt{run\_vulnerability\_analysis\_stage}, dan \texttt{run\_exploit\_stage}
-juga merupakan fungsi yang didefinisikan dalam proyek penelitian ini;
-ketiganya memanfaatkan mekanisme runner CAI untuk membungkus agen spesialis
-sebagai alat bertipe dengan skema masukan dan keluaran yang eksplisit.
-Gambar~\ref{fig:cai-pwnagent-boundary} merangkum batas antara komponen yang
-disediakan CAI dan komponen yang ditambahkan Pwn-Agent.
+The agents and tools that make up the \textit{pwn} pipeline were
+developed as a contribution of this work on top of the CAI
+infrastructure.
+The \textit{Pwn Orchestrator Agent}, \textit{Readability Improver
+Agent}, \textit{Vulnerability Attack Chain Agent}, and \textit{Pwn
+Exploiter Agent} do not exist in the upstream CAI repository; all four
+are designed specifically for the \textit{pwn} domain and implemented
+in this research project.
+Stage tools such as \texttt{run\_readability\_stage},
+\texttt{run\_vulnerability\_analysis\_stage}, and
+\texttt{run\_exploit\_stage} are likewise functions defined inside this
+research project; they use the CAI runner to wrap each specialist agent
+as a typed tool with an explicit input/output schema.
+Figure~\ref{fig:cai-pwnagent-boundary} summarizes the boundary between
+components provided by CAI and components added by Pwn-Agent.
 
 \begin{figure*}[t]
 \centering
@@ -176,7 +181,7 @@ disediakan CAI dan komponen yang ditambahkan Pwn-Agent.
 \node[font=\scriptsize\bfseries, text=blue!55!black,
     anchor=south west]
     at ([xshift=2mm,yshift=1pt]caiwrapper.north west)
-    {Disediakan CAI};
+    {Provided by CAI};
 
 % Middle: third-party MCP servers (integrated, not authored)
 \node[external, below=15mm of caiTools] (idamcp) {%
@@ -191,7 +196,7 @@ GDB MCP\\[-2pt]{\tiny\itshape\cite{stelter_gdb_mcp_2026}}};
 \node[font=\scriptsize\bfseries, text=cyan!55!black,
     anchor=south west]
     at ([xshift=2mm,yshift=1pt]mcpbox.north west)
-    {Integrasi pihak ketiga};
+    {Third-party integration};
 
 % Bottom: Pwn-Agent contributions
 \node[contribAgent, below=44mm of caiAgents] (orch) {Pwn Orchestrator Agent};
@@ -220,145 +225,143 @@ GDB MCP\\[-2pt]{\tiny\itshape\cite{stelter_gdb_mcp_2026}}};
 \node[font=\scriptsize\bfseries, text=orange!60!black,
     anchor=south west]
     at ([xshift=2mm,yshift=1pt]boundbox.north west)
-    {Kontribusi Pwn-Agent};
+    {Pwn-Agent contribution};
 
 \end{tikzpicture}
 }%
-\caption{Tiga lapisan komponen sistem Pwn-Agent. Lapisan atas (latar biru
-solid) memuat tiga pilar CAI yang diperluas dalam penelitian ini. Lapisan
-tengah (latar biru muda, garis putus-putus) memuat dua MCP server pihak
-ketiga yang diintegrasikan tanpa dimodifikasi: IDA Pro
-MCP~\cite{mrexodia_ida_pro_mcp_2026} dan GDB
-MCP~\cite{stelter_gdb_mcp_2026}; keduanya disambungkan melalui konfigurasi
-lingkungan dan bukan merupakan kontribusi kode penelitian ini. Lapisan
-bawah (latar oranye, garis putus-putus) memuat komponen yang
-diimplementasikan sebagai kontribusi penelitian: empat agen spesialis
-(hijau), pembungkus \textit{runtime} berbasis \textit{pwntools} (oranye),
-dan tiga \textit{wrapper} delegasi tahap (kuning, gaya
-\texttt{ttfamily}). \textit{Wrapper} tahap secara teknis didaftarkan
-sebagai \texttt{function\_tool} CAI yang internalnya memanggil
-\texttt{Runner.run} pada agen spesialis---bukan \textit{handoff} asli
-CAI---agar delegasi lebih ketat dan kontrak masukan/keluaran setiap tahap
-dapat ditegakkan oleh validasi skema Pydantic.}
+\caption{Three layers of the Pwn-Agent system. The top layer (solid
+blue background) holds the three CAI pillars that this work extends.
+The middle layer (light blue, dashed border) holds two third-party MCP
+servers that are integrated without modification, namely IDA Pro
+MCP~\cite{mrexodia_ida_pro_mcp_2026} and GDB
+MCP~\cite{stelter_gdb_mcp_2026}; both are connected through environment
+configuration and are not a code contribution of this work. The bottom
+layer (orange, dashed border) holds the components implemented as
+research contributions: four specialist agents (green), a
+\textit{pwntools}-based runtime wrapper (orange), and three
+stage-delegation wrappers (yellow, \texttt{ttfamily} style). The stage
+wrappers are technically registered as CAI \texttt{function\_tool}s
+whose interior calls \texttt{Runner.run} on the specialist agent rather
+than as native CAI handoffs, so delegation is tighter and the
+input/output contract for each stage can be enforced through Pydantic
+schema validation.}
 \label{fig:cai-pwnagent-boundary}
 \end{figure*}
 
-\subsection{Delegasi dan Handoff}
+\subsection{Delegation and Handoff}
 
-CAI mendukung \textit{handoff} formal, yaitu mekanisme ketika agen
-menyerahkan kendali ke agen lain melalui alat transfer.
-Pada sistem pwn penelitian ini, delegasi dibuat lebih ketat daripada
-percakapan bebas antar agen.
-Orchestrator memanggil agen spesialis melalui alat tahap yang bentuk
-masukannya eksplisit dan sempit.
-Tahap pertama menerima masukan awal dari pengguna, tahap kedua menerima
-referensi ke artefak rekayasa balik, dan tahap ketiga menerima referensi ke
-artefak rekayasa balik serta laporan analisis kerentanan.
+CAI supports a formal \textit{handoff} mechanism in which one agent
+transfers control to another through a dedicated tool call.
+In the \textit{pwn} system built for this work, delegation is made
+stricter than free-form inter-agent dialogue.
+The orchestrator invokes specialist agents through stage tools whose
+input shape is explicit and narrow.
+The first stage receives initial input from the user; the second stage
+receives a reference to the reverse-engineering artifact; and the third
+stage receives references to both the reverse-engineering artifact and
+the vulnerability analysis report.
 
-Desain ini dipilih untuk menjaga reproduksibilitas.
-Setiap perpindahan tahap menghasilkan artefak terstruktur yang dapat dibaca
-ulang oleh peneliti maupun agen berikutnya, sehingga komunikasi antar agen
-tidak hanya berupa teks percakapan tetapi berupa kontrak data yang dapat
-diperiksa.
-Kontrak artefak tersebut diterapkan secara langsung pada saat eksekusi melalui
-validasi skema Pydantic pada setiap batas tahap; daftar lengkap artefak dan
-perannya dirangkum dalam Tabel~\ref{tab:pwn-artifact-contract} pada bagian
-berikutnya.
+This design was chosen to preserve reproducibility.
+Each stage transition emits a structured artifact that can be reread by
+the researcher or by the next agent, so inter-agent communication is
+not merely text dialogue but a data contract that can be inspected.
+The artifact contract is enforced directly at runtime through Pydantic
+schema validation at every stage boundary; the full list of artifacts
+and their roles is summarized in Table~\ref{tab:pwn-artifact-contract}
+in the next section.
 
 \subsection{IDA Pro MCP}
 
-\textit{Model Context Protocol} (MCP) adalah standar terbuka untuk menghubungkan
-aplikasi AI ke alat dan sumber data eksternal melalui server yang mengekspos
-kapabilitas terstruktur kepada klien
+The \textit{Model Context Protocol} (MCP) is an open standard for
+connecting AI applications to external tools and data sources through
+servers that expose structured capabilities to clients
 \cite{model_context_protocol_2026,anthropic_mcp_2024,openai_agents_mcp_2026}.
-Penelitian ini menggunakan IDA Pro MCP, sebuah proyek \textit{open-source}
-yang mengekspos kapabilitas IDA Pro melalui MCP
-\cite{mrexodia_ida_pro_mcp_2026}.
-IDA Pro dipilih karena ketersediaan IDA Pro MCP yang sudah matang dan
-didukung komunitas, serta kualitas dekompilasi Hex-Rays yang diperlukan untuk
-menghasilkan pseudocode berkualitas tinggi dari \textit{binary} yang tidak
-memiliki simbol debug---keunggulan yang belum sepenuhnya tersedia pada
-alternatif seperti Ghidra atau Binary Ninja.
-IDA Pro versi 8.3 ke atas diperlukan; versi 9 direkomendasikan.
+This work uses IDA Pro MCP, an open-source project that exposes IDA Pro
+capabilities through MCP \cite{mrexodia_ida_pro_mcp_2026}.
+IDA Pro is chosen because IDA Pro MCP is mature and
+community-supported, and because the Hex-Rays decompiler delivers the
+high-quality pseudocode needed for binaries that lack debug symbols, a
+strength not yet matched by alternatives such as Ghidra or Binary
+Ninja.
+IDA Pro version 8.3 or later is required, and version 9 is recommended.
 
-Dokumentasi repositori tersebut menyatakan bahwa server ini memungkinkan
-klien MCP mengambil informasi dari IDA Pro, menjalankan operasi analisis,
-dan melakukan modifikasi basis data IDA seperti \textit{rename}, komentar,
-serta penerapan tipe.
-Dalam konfigurasi penelitian, CAI membuat koneksi MCP melalui transport SSE
-atau standar input/output sesuai konfigurasi lingkungan, lalu menjadikan
-alat-alat IDA tersedia bagi agen yang membutuhkan rekayasa balik.
+The repository documentation states that the server lets MCP clients
+retrieve information from IDA Pro, run analysis operations, and modify
+the IDA database through actions such as renaming, commenting, and
+type application.
+In the research configuration, CAI establishes the MCP connection over
+SSE or standard input/output transport depending on the environment
+and makes the IDA tools available to agents that require reverse
+engineering.
 
-Peran IDA Pro MCP dalam penelitian ini bukan hanya menyediakan alat bantu
-interaktif, tetapi mengubah IDA Pro menjadi backend rekayasa balik yang dapat
-dipanggil oleh pipeline agen.
-Dengan asumsi server MCP telah terhubung ke IDA Pro, pengguna tidak perlu
-menyalin pseudocode secara manual ke percakapan LLM.
-Agen dapat meminta dekompilasi, memperbaiki simbol dan tipe di basis data IDA,
-kemudian sistem mengekspor graf panggilan fungsi, dekompilasi fungsi,
-ringkasan semantik, dan ringkasan artefak tahap pertama.
+The role of IDA Pro MCP in this work is not merely to provide an
+interactive helper but to turn IDA Pro into a reverse-engineering
+backend callable from the agent pipeline.
+With the MCP server already attached to IDA Pro, the user no longer
+needs to copy pseudocode manually into the LLM conversation.
+The agent can request decompilation and refine symbols and types in
+the IDA database, and the system then exports the function call graph,
+per-function decompilation, semantic summaries, and the first-stage
+artifact summary.
 
-Kapabilitas IDA Pro MCP yang digunakan dapat dikelompokkan menjadi tiga
-kelompok interaktif dan satu kelompok ekspor batch.
-Pertama, alat navigasi dan analisis digunakan untuk menemukan fungsi,
-melihat relasi antar fungsi, membaca \textit{disassembly}, dan memperoleh
-hasil dekompilasi.
-Kedua, alat perbaikan keterbacaan digunakan untuk mengganti nama simbol,
-menambahkan komentar, serta menerapkan tipe yang lebih bermakna pada fungsi
-dan variabel.
-Ketiga, alat inspeksi data digunakan untuk membaca \textit{byte}, string,
-nilai global, dan informasi tambahan yang diperlukan saat memahami perilaku
-program.
-Selain ketiga kelompok interaktif tersebut, fase ekspor artefak menggunakan
-tiga alat batch secara terprogram: \texttt{callgraph()} untuk membangun graf
-panggilan fungsi, \texttt{export\_funcs()} untuk mengekspor dekompilasi setiap
-fungsi dalam format JSON, dan \texttt{py\_eval()} untuk menjalankan skrip
-IDAPython yang mengumpulkan metadata fungsi dari basis data IDA.
-Alat-alat ini dipanggil langsung oleh kode orkestrasi, bukan oleh agen
-secara interaktif, sehingga hasilnya bersifat deterministik dan tidak
-bergantung pada sesi percakapan.
-Tahap pertama terutama menggunakan kemampuan perbaikan keterbacaan dan ekspor
-batch, sedangkan tahap kedua menggunakan kemampuan navigasi dan inspeksi untuk
-memeriksa fungsi secara langsung.
+The IDA Pro MCP capabilities used in this work fall into three
+interactive groups and one batch-export group.
+First, navigation and analysis tools locate functions, inspect
+cross-function relations, read disassembly, and obtain decompilation.
+Second, readability tools rename symbols, add comments, and apply more
+meaningful types to functions and variables.
+Third, data-inspection tools read bytes, strings, global values, and
+other information needed to understand program behavior.
+Beyond these three interactive groups, the artifact export phase calls
+three batch tools programmatically: \texttt{callgraph()} to construct
+the function call graph, \texttt{export\_funcs()} to export
+per-function decompilation in JSON, and \texttt{py\_eval()} to run an
+IDAPython script that gathers function metadata from the IDA database.
+These tools are invoked directly by orchestration code rather than by
+an interactive agent, so the results are deterministic and do not
+depend on the conversation session.
+The first stage mainly uses the readability and batch-export
+capabilities, whereas the second stage uses navigation and inspection
+to examine functions directly.
 
 \subsection{GDB MCP}
 
-Tahap eksploitasi menggunakan GDB MCP sebagai jembatan antara agen dan
-\textit{debugger}.
-Server ini mengekspos GDB melalui MCP dengan antarmuka berbasis GDB/MI,
-sehingga agen dapat melakukan \textit{debugging} secara terstruktur
-\cite{stelter_gdb_mcp_2026}.
-Kapabilitas yang digunakan mencakup pembuatan sesi debug, eksekusi perintah
-GDB, pengelolaan \textit{breakpoint}, pelanjutan atau penghentian proses,
-pembacaan \textit{backtrace}, pemeriksaan register dan variabel, serta
-evaluasi ekspresi.
+The exploitation stage uses GDB MCP as a bridge between the agent and
+the debugger.
+This server exposes GDB through MCP with a GDB/MI-based interface, so
+the agent can debug in a structured way \cite{stelter_gdb_mcp_2026}.
+The capabilities used cover creating a debug session, executing GDB
+commands, managing breakpoints, continuing or stopping the process,
+reading the backtrace, inspecting registers and variables, and
+evaluating expressions.
 
-GDB MCP digunakan ketika agen perlu menjawab pertanyaan eksploitasi yang
-tidak dapat diselesaikan dari analisis statis saja.
-Contohnya adalah apakah \textit{payload} mencapai \textit{saved return address},
-apakah \textit{crash} terjadi sebelum kendali RIP, apakah \textit{leak} sesuai
-dengan basis libc yang diasumsikan, dan apakah \textit{breakpoint} pada fungsi
-atau gadget tertentu benar-benar tercapai.
-Dengan cara ini, proses \textit{debugging} menjadi bagian eksplisit dari
-penalaran agen, bukan hanya aktivitas manual di luar pipeline.
+GDB MCP is invoked when the agent needs to answer exploitation
+questions that cannot be settled from static analysis alone, for
+example whether a payload reaches the saved return address, whether a
+crash occurs before RIP control, whether a leak matches the assumed
+libc base, and whether a breakpoint on a particular function or gadget
+is actually hit.
+In this way, debugging becomes an explicit part of agent reasoning
+rather than a manual activity that sits outside the pipeline.
 
-\subsection{Alat Runtime Tahap Eksploitasi}
+\subsection{Runtime Tools for the Exploitation Stage}
 
-Selain GDB MCP, tahap eksploitasi memiliki alat runtime khusus yang
-dikembangkan sebagai bagian dari penelitian ini.
-Alat probe menjalankan target dalam satu sesi aktif, mengirim input, dan
-mengembalikan keluaran baru beserta status proses secara eksplisit melalui
-bidang bertipe yang dikembalikan alat---yaitu \textit{alive}, \textit{complete},
-\textit{timeout}, atau \textit{crash}.
-Status ini merupakan bagian dari respons terstruktur alat, sehingga agen
-tidak perlu menyimpulkan kondisi proses dari teks keluaran program.
+Alongside GDB MCP, the exploitation stage has dedicated runtime tools
+developed as part of this work.
+The probe tool runs the target in a single active session, sends
+input, and returns new output together with the process status through
+an explicit typed field with values \textit{alive}, \textit{complete},
+\textit{timeout}, or \textit{crash}.
+This status is part of the tool's structured response, so the agent
+does not need to infer process state from program output text.
 
-Tahap eksploitasi juga memiliki alat untuk membuat kerangka skrip eksploitasi
-berbasis pwntools dan alat untuk menjalankan skrip tersebut.
-Kerangka ini dapat memanfaatkan petunjuk runtime, misalnya kandidat libc yang
-tersedia di lingkungan pengujian.
-Runner skrip mengembalikan keluaran mentah dari proses eksekusi agar agen
-dapat menilai keberhasilan berdasarkan bukti, bukan berdasarkan asumsi.
-Keberhasilan tidak diputuskan oleh alat ini; agen tahap ketiga harus
-mencocokkan bukti eksekusi dengan keluaran flag dan laporan validasi
-eksploitasi.
+The exploitation stage also provides a tool that creates an
+exploitation script scaffold built on \textit{pwntools} and a tool that
+executes the script.
+The scaffold can incorporate runtime hints, for example the libc
+candidates available in the test environment.
+The script runner returns the raw output of execution so that the
+agent can judge success based on evidence rather than assumption.
+Success is not declared by this tool; the third-stage agent must
+reconcile execution evidence with the flag output and the exploitation
+validation report.

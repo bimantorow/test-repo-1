@@ -1,30 +1,33 @@
 \begin{abstract}
-Otomatisasi penyelesaian tantangan \textit{Capture the Flag} (CTF) kategori
-pwn membutuhkan dua kemampuan yang sulit dijaga secara konsisten dalam satu alur agen,
-yakni pemahaman program dari artefak rekayasa balik statis dan validasi
-eksploitasi berdasarkan kondisi \textit{runtime}. Penelitian terdahulu
-menunjukkan bahwa agen berbasis \textit{large language model} (LLM) dapat
-membantu penyelesaian CTF, tetapi alur pwn masih rentan terhadap hasil
-dekompilasi yang bising, konteks percakapan yang panjang, dan klaim
-eksploitasi yang tidak diuji terhadap keadaan proses. Penelitian ini
-mengusulkan Pwn-Agent, pipeline multi-agen khusus pwn yang dibangun di atas
-Cybersecurity AI (CAI). Pipeline ini membagi pekerjaan ke dalam tiga tahap yang
-masing-masing menangani perbaikan keterbacaan dekompilasi IDA Pro, analisis
-kerentanan dan rantai serangan, serta eksploitasi dan \textit{debugging}
-berbasis GDB.
-Selain memisahkan tanggung jawab agen, sistem ini mengotomatiskan alur
-rekayasa balik awal. Pengguna cukup memberikan lokasi \textit{binary}, kemudian
-pipeline menggunakan IDA Pro MCP untuk memperoleh, memperbaiki, dan mengekspor
-artefak dekompilasi tanpa proses manual menyalin pseudocode ke LLM.
-Kontribusi utama penelitian ini adalah rancangan pipeline
-\textit{readability-first}, \textit{context-separated}, dan
-\textit{artifact-mediated}, di mana dekompilasi diperbaiki sebagai intervensi
-kualitas masukan, hipotesis kerentanan diturunkan dari artefak yang stabil, dan
-keberhasilan eksploitasi hanya dinyatakan ketika didukung oleh skrip, laporan
-validasi, serta observasi \textit{runtime}. Evaluasi diarahkan sebagai studi
-ablation pada tantangan pwn Linux ELF amd64 lokal untuk mengukur pengaruh
-perbaikan keterbacaan, pemisahan konteks, dan validasi dinamis terhadap
-keberhasilan penyelesaian.
+Automated solving of \textit{pwn}-category Capture the Flag (CTF) challenges
+depends on two capabilities that are hard to keep consistent inside a
+single agent loop, namely program understanding derived from static
+reverse-engineering artifacts and exploit validation grounded in
+runtime process state. Prior work shows that large language model
+(LLM) agents can contribute to CTF solving, yet the \textit{pwn} path
+remains vulnerable to noisy decompiler output, long conversational
+contexts, and exploit claims that are never tested against a live
+process. We propose Pwn-Agent, a \textit{pwn}-specific multi-agent
+pipeline built on top of Cybersecurity AI (CAI). The pipeline
+distributes the work across three stages that respectively handle
+decompilation readability refinement through IDA Pro, vulnerability
+and attack-chain analysis, and GDB-grounded exploitation and
+debugging.
+Beyond separating agent responsibilities, the system also automates
+the initial reverse-engineering flow. The user supplies only the
+location of the target binary; the pipeline then drives IDA Pro MCP
+to retrieve, refine, and export decompilation artifacts without any
+manual transfer of pseudocode into the LLM.
+The primary contribution is a pipeline design that is
+\textit{readability-first}, \textit{context-separated}, and
+\textit{artifact-mediated}, in which decompilation is refined as an
+input-quality intervention, vulnerability hypotheses are derived from
+stable artifacts, and exploit success is declared only when supported
+by an exploit script, a validation report, and runtime observations.
+Evaluation is structured as an ablation study on local Linux ELF
+amd64 \textit{pwn} challenges to measure how readability refinement,
+context separation, and dynamic validation each influence the
+solve rate.
 \end{abstract}
 
-\keywords{agen LLM, CTF, pwn, eksploitasi biner, Model Context Protocol, CAI}
+\keywords{LLM agents, CTF, pwn, binary exploitation, Model Context Protocol, CAI}

@@ -1,30 +1,32 @@
-\section{Diskusi dan Keterbatasan}
+\section{Discussion and Limitations}
 
-Rancangan Pwn-Agent tidak berargumen bahwa sistem multi-agen selalu lebih baik
-daripada agen tunggal.
-Argumen yang lebih sempit adalah bahwa pwn memiliki tahapan alami dengan standar
-bukti yang berbeda.
-Perbaikan keterbacaan menuntut preservasi semantik program, analisis kerentanan
-menuntut klaim keamanan yang ditautkan ke fungsi dan mitigasi, dan eksploitasi
-menuntut pembuktian \textit{runtime} terhadap \textit{payload} yang diuji.
-Jika ketiga pekerjaan ini dicampur dalam satu konteks panjang, agen lebih mudah
-membawa dugaan lama, mengulang analisis, atau memperlakukan hipotesis statis sebagai
-fakta \textit{runtime}.
+The Pwn-Agent design does not argue that multi-agent systems are
+always better than a single agent.
+The narrower argument is that \textit{pwn} has natural stages with
+distinct standards of evidence.
+Readability refinement requires the preservation of program semantics;
+vulnerability analysis requires security claims tied to specific
+functions and active mitigations; and exploitation requires runtime
+evidence on the payload under test.
+When these three concerns are merged inside one long context, an
+agent is more likely to carry forward stale assumptions, repeat
+analyses, or treat a static hypothesis as if it were a runtime fact.
 
-Keterbatasan utama rancangan ini adalah bahwa artefak yang lebih terbaca tidak
-menjamin analisis kerentanan yang benar.
-Laporan kerentanan yang tampak konsisten juga tidak menjamin eksploitasi berhasil,
-terutama pada tantangan \textit{heap} atau tantangan yang memerlukan penalaran
-\textit{state} memori yang kompleks.
-Selain itu, kualitas pipeline bergantung pada stabilitas IDA Pro MCP, GDB MCP, alat
-\textit{runtime}, dan model LLM yang digunakan.
-Ruang lingkup penelitian juga tetap berorientasi CTF, sehingga hasilnya tidak boleh
-digeneralisasi menjadi klaim dukungan terhadap eksploitasi target dunia nyata tanpa
-evaluasi tambahan.
+The principal limitation of this design is that a more readable
+artifact does not guarantee a correct vulnerability analysis.
+Even a vulnerability report that looks consistent does not guarantee a
+successful exploit, particularly on heap challenges or on tasks that
+require reasoning over complex memory state.
+Pipeline quality also depends on the stability of IDA Pro MCP, GDB
+MCP, the runtime tools, and the LLM in use.
+The scope of this work remains CTF-oriented as well, so the results
+should not be generalized into claims of support for real-world
+exploitation without additional evaluation.
 
-Pekerjaan lanjutan perlu memperluas \textit{benchmark}, memperkuat antarmuka
-\textit{debugger}, memperkaya skema artefak, dan membandingkan pipeline secara lebih
-rinci dengan \textit{baseline} agen tunggal.
-Perluasan lain yang relevan mencakup dukungan lebih baik untuk \textit{heap
-exploitation}, pencatatan alasan \textit{pivot} ketika hipotesis tahap kedua ditolak,
-dan evaluasi biaya token pada setiap tahap untuk mempertimbangkan efisiensi pipeline.
+Future work should extend the benchmark, strengthen the debugger
+interface, enrich the artifact schemas, and compare the pipeline
+against a single-agent baseline in more detail.
+Other relevant extensions include better support for heap
+exploitation, recording the reason for a pivot when the second-stage
+hypothesis is rejected, and measuring the per-stage token cost so
+pipeline efficiency can be assessed.

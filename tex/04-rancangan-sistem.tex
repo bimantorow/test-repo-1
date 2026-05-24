@@ -1,87 +1,94 @@
-\section{Rancangan Sistem}
+\section{System Design}
 
-Bagian ini menjelaskan rancangan Pwn-Agent: pipeline multi-agen khusus pwn yang
-dibangun di atas infrastruktur CAI dan memanfaatkan IDA Pro MCP serta GDB MCP untuk
-menggabungkan rekayasa balik statis dengan validasi \textit{runtime}
+Pwn-Agent is a \textit{pwn}-specific multi-agent pipeline built on the
+CAI infrastructure, using IDA Pro MCP and GDB MCP to combine static
+reverse engineering with runtime validation
 \cite{aliasrobotics_cai_2025,mrexodia_ida_pro_mcp_2026,stelter_gdb_mcp_2026}.
 
-\subsection{Prinsip Rancangan}
+\subsection{Design Principles}
 
-Prinsip utama rancangan ini adalah bahwa pekerjaan pwn memiliki tiga standar bukti
-yang berbeda dan tidak seharusnya dicampur dalam satu konteks percakapan yang panjang.
-Perbaikan dekompilasi harus menjaga preservasi semantik program; analisis kerentanan
-mengikat klaim ke fungsi tertentu, mitigasi yang aktif, dan \textit{primitive}
-eksploitasi yang tersedia; sedangkan eksploitasi dinilai dari bukti \textit{runtime}
-terhadap \textit{payload} yang diuji.
-Jika ketiga pekerjaan ini dicampur, agen lebih mudah membawa dugaan lama, mengulang
-analisis yang tidak relevan, atau memperlakukan hipotesis statis sebagai fakta
-\textit{runtime}.
+The central design principle is that \textit{pwn} work has three
+distinct standards of evidence that should not be merged inside a
+single, long conversation context.
+Decompilation refinement must preserve program semantics; vulnerability
+analysis ties claims to specific functions, the active mitigations,
+and the available exploitation primitives; and exploitation is judged
+by runtime evidence on the payload under test.
+When the three concerns are merged, an agent is more likely to carry
+forward stale assumptions, repeat irrelevant analysis, or treat a
+static hypothesis as if it were a runtime fact.
 
-Sebagai jawaban, Pwn-Agent mendistribusikan pekerjaan kepada tiga agen spesialis:
-agen perbaikan keterbacaan, agen analisis kerentanan dan rantai serangan, serta agen
-eksploitasi dan \textit{debugging}.
-Pengguna berinteraksi dengan sistem hanya melalui lokasi \textit{binary}; seluruh
-alur rekayasa balik awal, analisis, dan eksploitasi dijalankan oleh pipeline secara
-otomatis.
-Setiap perpindahan tahap dilakukan melalui artefak terstruktur yang dapat dibaca oleh
-manusia maupun agen berikutnya, sehingga sumber kegagalan dapat ditelusuri ke tahap
-yang menghasilkan artefak bermasalah.
+In response, Pwn-Agent distributes the work across three specialist
+agents: a readability-refinement agent, a vulnerability and
+attack-chain analysis agent, and an exploitation and debugging agent.
+The user interacts with the system only by providing the binary's
+location; the full early reverse-engineering, analysis, and
+exploitation flow is then run by the pipeline automatically.
+Each stage transition is carried out through a structured artifact
+readable by both humans and the next agent, so the source of any
+failure can be traced to the stage that produced the problematic
+artifact.
 
-\subsection{Alur Orkestrasi}
+\subsection{Orchestration Flow}
 
-Alur sistem dimulai ketika pengguna memberikan lokasi \textit{binary} tantangan kepada
-\textit{Pwn Orchestrator Agent}.
-Orchestrator menjalankan tiga tahap secara berurutan dengan kebijakan satu arah:
-tahap pertama harus selesai dan menghasilkan artefak yang valid sebelum tahap kedua
-dimulai, dan tahap kedua harus menulis laporan kerentanan sebelum tahap ketiga
-dijalankan.
-Jika salah satu tahap gagal atau hanya menghasilkan status tidak lengkap, orchestrator
-menghentikan pipeline dan mengembalikan status tersebut---tahap berikutnya tidak akan
-berjalan di atas artefak yang tidak tervalidasi.
+The system flow starts when the user supplies the location of a
+challenge binary to the \textit{Pwn Orchestrator Agent}.
+The orchestrator runs three stages sequentially under a one-way
+policy: the first stage must complete and emit a valid artifact before
+the second begins, and the second must write a vulnerability report
+before the third runs.
+If any stage fails or only emits an incomplete status, the orchestrator
+stops the pipeline and returns that status; subsequent stages will not
+run on top of an unvalidated artifact.
 
-Komunikasi antar tahap dilakukan melalui kontrak artefak yang dirangkum oleh
-Tabel~\ref{tab:pwn-artifact-contract} dan diilustrasikan pada
-Gambar~\ref{fig:pipeline-flow}.
-Tahap pertama mengekspor ringkasan rekayasa balik dan graf panggilan fungsi internal,
-tahap kedua menulis laporan kerentanan dari kedua artefak tersebut, dan tahap ketiga
-menghasilkan skrip eksploitasi, laporan validasi, penjelasan jalur eksploitasi,
-serta keluaran \textit{flag} apabila eksekusi berhasil.
-Dengan handoff terstruktur ini, setiap tahap menerima masukan yang lebih sempit dan
-meninggalkan keluaran eksplisit yang dapat diperiksa di luar percakapan agen.
+Inter-stage communication uses the artifact contract summarized in
+Table~\ref{tab:pwn-artifact-contract} and illustrated in
+Figure~\ref{fig:pipeline-flow}.
+The first stage exports a reverse-engineering summary and an
+internal-function call graph; the second stage writes a vulnerability
+report based on both artifacts; and the third stage produces an exploit
+script, a validation report, a writeup of the exploitation path, and a
+flag output when execution succeeds.
+With this structured handoff, each stage receives a narrower input and
+leaves explicit output that can be inspected outside the agent's
+conversation.
 
-Kegagalan setiap tahap dideteksi melalui dua lapisan.
-Lapisan pertama adalah validasi skema Pydantic yang ditegakkan oleh CAI SDK pada
-keluaran terstruktur agen; jika agen menghasilkan JSON yang tidak sesuai skema,
-\textit{wrapper} tahap langsung mengembalikan status gagal tanpa menjalankan ekspor
-artefak.
-Lapisan kedua bergantung pada jenis tahap: untuk tahap pertama, bidang
-\texttt{status} pada laporan harus bernilai \texttt{"success"} agar ekspor artefak
-dijalankan; untuk tahap ketiga, \textit{wrapper} memeriksa keberadaan fisik
-\texttt{solve.py}, \texttt{exploit\_report.json}, dan \texttt{writeup.md}, kemudian
-membaca dan memvalidasi skema \texttt{exploit\_report.json} serta mencocokkan
-\textit{status} dan jalur berkas antara laporan eksploitasi dan hasil akhir agen.
+Stage failure is detected through two layers.
+The first layer is Pydantic schema validation enforced by the CAI SDK
+on the agent's structured output; if the agent emits JSON that does not
+match the schema, the stage wrapper immediately returns failure without
+running the artifact export.
+The second layer depends on the stage.
+For the first stage, the report's \texttt{status} field must equal
+\texttt{"success"} for the artifact export to run.
+For the third stage, the wrapper checks the physical presence of
+\texttt{solve.py}, \texttt{exploit\_report.json}, and
+\texttt{writeup.md}, then reads and validates the schema of
+\texttt{exploit\_report.json} and cross-checks the status and file
+paths between the exploitation report and the agent's final result.
 
 \begin{table*}[t]
 \centering
 \scriptsize
 \begin{tabular}{p{3.5cm}p{1.8cm}p{2.1cm}p{7.5cm}}
 \hline
-\textbf{Artefak} & \textbf{Produsen} & \textbf{Konsumen} & \textbf{Peran dalam pipeline} \\
+\textbf{Artifact} & \textbf{Producer} & \textbf{Consumer} & \textbf{Role in the pipeline} \\
 \hline
-\path{re_manifest.json} & Tahap 1 & Tahap 2 dan 3 & Ringkasan resmi hasil rekayasa balik, titik awal analisis, dan lokasi ekspor dekompilasi. \\
-\path{callgraph_user_defined.json} & Tahap 1 & Tahap 2 dan 3 & Daftar fungsi internal dan relasi panggilan yang membatasi ruang analisis. \\
-\path{function_semantics.json} & Tahap 1 & Tahap 2 & Ringkasan semantik per fungsi: tujuan, masukan bermakna, dan efek samping utama. \\
-\path{decompilation/*.c} & Tahap 1 & Tahap 2 & Pseudocode hasil dekompilasi setiap fungsi internal, satu berkas per fungsi. \\
-\path{vulnerability_report.json} & Tahap 2 & Tahap 3 & Hipotesis kerentanan, mitigasi, \textit{primitive}, dan rantai serangan yang harus divalidasi. \\
-\path{solve.py} & Tahap 3 & Peneliti & Skrip eksploitasi kanonik yang diuji terhadap target. \\
-\path{exploit_report.json} & Tahap 3 & Orchestrator dan peneliti & Laporan validasi yang mengaitkan hipotesis tahap kedua dengan observasi \textit{runtime}. \\
-\path{writeup.md} & Tahap 3 & Peneliti & Penjelasan jalur eksploitasi yang benar-benar digunakan. \\
-\path{flag_output.txt} & Tahap 3 & Peneliti & Bukti \textit{flag} hanya bila eksekusi eksploitasi berhasil. \\
+\path{re_manifest.json} & Stage 1 & Stages 2 and 3 & Canonical summary of the reverse-engineering outcome, the starting point of analysis, and the location of the decompilation export. \\
+\path{callgraph_user_defined.json} & Stage 1 & Stages 2 and 3 & List of internal functions and call relations that bounds the analysis space. \\
+\path{function_semantics.json} & Stage 1 & Stage 2 & Per-function semantic summary covering purpose, meaningful inputs, and main side effects. \\
+\path{decompilation/*.c} & Stage 1 & Stage 2 & Decompiled pseudocode of each internal function, one file per function. \\
+\path{vulnerability_report.json} & Stage 2 & Stage 3 & Vulnerability hypotheses, mitigations, \textit{primitives}, and the attack chain to be validated. \\
+\path{solve.py} & Stage 3 & Researcher & Canonical exploit script tested against the target. \\
+\path{exploit_report.json} & Stage 3 & Orchestrator and researcher & Validation report linking the second-stage hypothesis with runtime observations. \\
+\path{writeup.md} & Stage 3 & Researcher & Explanation of the exploitation path that was actually used. \\
+\path{flag_output.txt} & Stage 3 & Researcher & Flag evidence, written only when exploit execution succeeds. \\
 \hline
 \end{tabular}
-\caption{Kontrak artefak antar tahap Pwn-Agent. Tabel ini menjelaskan bentuk
-\textit{handoff} yang digunakan agar setiap klaim dapat ditelusuri ke artefak
-tertentu---bukan laporan hasil eksperimen.}
+\caption{The artifact contract between Pwn-Agent stages. The table
+specifies the form of the handoff that allows every claim to be traced
+back to a specific artifact rather than being treated as a report of
+experimental results.}
 \label{tab:pwn-artifact-contract}
 \end{table*}
 
@@ -104,13 +111,13 @@ tertentu---bukan laporan hasil eksperimen.}
 ]
 
 % Stage column
-\node[iobox]                          (user) {\textit{binary} target};
+\node[iobox]                          (user) {Target binary};
 \node[stagebox, below=6mm of user]    (orch) {\textit{Pwn Orchestrator Agent}};
-\node[stagebox, below=6mm of orch]    (s1)   {\textbf{Tahap 1} · Perbaikan Keterbacaan\\
+\node[stagebox, below=6mm of orch]    (s1)   {\textbf{Stage 1} $\cdot$ Readability Refinement\\
                                                {\tiny IDA Pro MCP}};
-\node[stagebox, below=24mm of s1]     (s2)   {\textbf{Tahap 2} · Analisis Kerentanan\\
+\node[stagebox, below=24mm of s1]     (s2)   {\textbf{Stage 2} $\cdot$ Vulnerability Analysis\\
                                                {\tiny IDA Pro MCP (on-demand)}};
-\node[stagebox, below=28mm of s2]     (s3)   {\textbf{Tahap 3} · Eksploitasi\\
+\node[stagebox, below=28mm of s2]     (s3)   {\textbf{Stage 3} $\cdot$ Exploitation\\
                                                {\tiny GDB MCP + pwntools}};
 
 % Artifact column
@@ -132,9 +139,9 @@ tertentu---bukan laporan hasil eksperimen.}
 \draw[mainarr] (user) -- (orch);
 \draw[mainarr] (orch) -- (s1);
 \draw[mainarr] (s1)   -- (s2)
-    node[passlabel, left=3pt, midway] {artefak Tahap~1};
+    node[passlabel, left=3pt, midway] {Stage~1 artifacts};
 \draw[mainarr] (s2)   -- (s3)
-    node[passlabel, left=3pt, midway] {artefak Tahap~1 + 2};
+    node[passlabel, left=3pt, midway] {Stage~1 + 2 artifacts};
 
 % Artifact export arrows
 \draw[exportarr] (s1.east) -- (a1.west);
@@ -143,24 +150,25 @@ tertentu---bukan laporan hasil eksperimen.}
 
 \end{tikzpicture}
 }%
-\caption{Alur informasi pipeline Pwn-Agent. Label pada panah utama menunjukkan
-artefak yang diteruskan sebagai masukan tahap berikutnya; panah abu-abu
-menunjukkan ekspor artefak ke sistem berkas setelah setiap tahap selesai.
-Tahap~3 juga menerima artefak Tahap~1 secara langsung---bukan hanya melalui
-laporan Tahap~2---agar agen eksploitasi dapat memeriksa kembali fungsi tertentu
-bila diperlukan.}
+\caption{Information flow in the Pwn-Agent pipeline. Labels on the main
+arrows mark the artifacts passed as input to the next stage; gray
+arrows mark artifact export to the file system after each stage
+completes. Stage~3 also receives the Stage~1 artifacts directly,
+not only through the Stage~2 report, so the exploitation agent can
+re-examine specific functions when needed.}
 \label{fig:pipeline-flow}
 \end{figure*}
 
-\subsection{Agen Perbaikan Keterbacaan}
+\subsection{Readability Refinement Agent}
 
-Tahap pertama dalam pipeline adalah agen perbaikan keterbacaan.
-Gambar~\ref{fig:agent-readability} merangkum permukaan alat, skema keluaran, dan
-batas tahap yang dijaga oleh agen ini.
-Permukaan alatnya dibatasi pada operasi rekayasa balik statis melalui IDA Pro MCP
-(rename, anotasi komentar, deklarasi dan penerapan tipe) serta validator laporan RE
-yang akan dijelaskan di akhir bagian ini; agen ini tidak diberi alat eksploitasi
-maupun \textit{debugger}.
+The first pipeline stage is the readability-refinement agent.
+Figure~\ref{fig:agent-readability} summarizes the tool surface, the
+output schema, and the stage boundary that this agent maintains.
+Its tool surface is restricted to static reverse-engineering operations
+through IDA Pro MCP (renaming, comment annotation, type declaration
+and application), together with the RE-report validator described at
+the end of this subsection; this agent is given neither exploitation
+tools nor a debugger.
 
 \begin{figure}[t]
 \centering
@@ -170,21 +178,21 @@ maupun \textit{debugger}.
         text width=7.4cm, inner sep=4pt}
 ]
 \node[section, fill=blue!10] (hdr) at (0,0) {%
-\textbf{Tahap 1 \,$\bullet$\, Readability Improver Agent}\\[1pt]
-\itshape Memperbaiki keterbacaan \textit{pseudocode} IDA Pro tanpa mengubah semantik program%
+\textbf{Stage 1 \,$\bullet$\, Readability Improver Agent}\\[1pt]
+\itshape Refines IDA Pro pseudocode readability without altering program semantics%
 };
 \node[section, fill=gray!10, below=0pt of hdr] (tools) {%
-\textbf{Alat (\textit{tool belt}):}\\
+\textbf{Tools (\textit{tool belt}):}\\
 \texttt{generic\_linux\_command} \,$\bullet$\,
 \texttt{execute\_code} \,$\bullet$\,
 \texttt{validate\_re\_stage\_output}\\[2pt]
 \textbf{MCP server:} IDA Pro MCP\\
-\itshape (rename, komentar, deklarasi tipe, navigasi, inspeksi data;
-ekspor batch \texttt{callgraph()}, \texttt{export\_funcs()},
-\texttt{py\_eval()} dipanggil deterministik oleh orkestrator)%
+\itshape (renaming, commenting, type declaration, navigation, data
+inspection; batch exports \texttt{callgraph()}, \texttt{export\_funcs()},
+\texttt{py\_eval()} are called deterministically by the orchestrator)%
 };
 \node[section, fill=yellow!18, below=0pt of tools] (schema) {%
-\textbf{Skema keluaran Pydantic} \texttt{ReadabilityImprovementReport}:\\[1pt]
+\textbf{Pydantic output schema} \texttt{ReadabilityImprovementReport}:\\[1pt]
 \texttt{binary\_path} \,$\cdot$\, \texttt{entrypoint\{name,addr\}} \,$\cdot$\,
 \texttt{summary} \,$\cdot$\, \texttt{changes[]} \,$\cdot$\,
 \texttt{declared\_types[]} \,$\cdot$\,
@@ -195,79 +203,91 @@ ekspor batch \texttt{callgraph()}, \texttt{export\_funcs()},
 \texttt{errors[]} \,$\cdot$\, \texttt{warnings[]}%
 };
 \node[section, fill=red!10, below=0pt of schema] (cannot) {%
-\textbf{Di luar batas tahap} (ditegakkan oleh permukaan alat, bukan oleh \textit{system prompt} saja):\\[1pt]
-{\color{red!60!black}\textbf{$\times$}}~menulis \textit{payload} eksploitasi \quad
-{\color{red!60!black}\textbf{$\times$}}~mengakses \textit{debugger} \quad
-{\color{red!60!black}\textbf{$\times$}}~memodifikasi \textit{byte} program%
+\textbf{Out of stage scope} (enforced by the tool surface, not by the \textit{system prompt} alone):\\[1pt]
+{\color{red!60!black}\textbf{$\times$}}~writing an exploit payload \quad
+{\color{red!60!black}\textbf{$\times$}}~accessing the debugger \quad
+{\color{red!60!black}\textbf{$\times$}}~modifying program bytes%
 };
 \end{tikzpicture}
-\caption{Kartu agen tahap~1 (\textit{Readability Improver Agent}).
-Permukaan alat dibatasi pada operasi rekayasa balik statis: tiga
-alat utilitas (linux, eksekusi kode, validator laporan RE) dan satu
-MCP server (IDA Pro MCP) yang menyediakan kapabilitas \textit{rename},
-komentar, deklarasi tipe, navigasi, dan inspeksi data; tiga alat
-ekspor batch dipanggil oleh kode orkestrasi setelah tahap selesai.
-Alat eksploitasi dan \textit{debugger} sengaja tidak dihadirkan
-sehingga batas tahap dijamin oleh permukaan alat, bukan hanya oleh
-instruksi. Keluaran agen divalidasi terhadap skema Pydantic
-\texttt{ReadabilityImprovementReport} sebelum ekspor artefak dimulai.}
+\caption{Agent card for stage~1 (\textit{Readability Improver Agent}).
+The tool surface is limited to static reverse-engineering operations:
+three utility tools (Linux command, code execution, RE-report
+validator) and one MCP server (IDA Pro MCP) that supplies
+\textit{rename}, comment, type-declaration, navigation, and
+data-inspection capabilities. Three batch-export tools are invoked
+by orchestration code after the stage completes. Exploitation tools
+and the debugger are deliberately absent so the stage boundary is
+enforced by the tool surface, not by instruction alone. The agent's
+output is validated against the \texttt{ReadabilityImprovementReport}
+Pydantic schema before artifact export begins.}
 \label{fig:agent-readability}
 \end{figure}
-Tugasnya adalah memperbaiki \textit{pseudocode} IDA Pro tanpa mengubah semantik
-program: mengganti nama fungsi, global, variabel lokal, dan variabel \textit{stack};
-mendeklarasikan dan menerapkan tipe; serta menambahkan komentar singkat pada bagian
-yang tidak jelas.
-Secara eksplisit, agen ini tidak boleh melakukan analisis \textit{exploitability},
-menulis \textit{payload}, atau memodifikasi \textit{byte} program---batas ini
-ditegakkan melalui \textit{system prompt} dan permukaan alat tadi.
+The agent's task is to refine IDA Pro pseudocode without altering
+program semantics.
+This includes renaming functions, globals, local variables, and stack
+variables; declaring and applying types; and adding short comments on
+unclear sections.
+The agent is explicitly forbidden from performing exploitability
+analysis, writing payloads, or modifying program bytes; these limits
+are enforced by both the system prompt and the tool surface described
+above.
 
-Keluaran utama tahap ini adalah laporan perbaikan keterbacaan terstruktur yang berisi
-lokasi \textit{binary}, titik awal analisis, ringkasan perilaku program, daftar
-perubahan, tipe yang dideklarasikan, simbol yang diganti nama, dan ringkasan semantik
-setiap fungsi internal yang relevan.
-Sebelum selesai, agen wajib memanggil validator tahap RE untuk memastikan bahwa
-laporan yang dikembalikan konsisten dengan keadaan IDA Pro---khususnya bahwa titik
-awal analisis dan ringkasan fungsi yang dilaporkan benar-benar selaras dengan fungsi
-internal yang akan diekspor sebagai graf panggilan pada tahap berikutnya.
-Secara konkret, validator memeriksa tiga hal: pertama, alamat titik awal analisis
-harus ditemukan dalam himpunan fungsi internal yang terfilter dari IDA---bukan
-fungsi eksternal, \textit{thunk}, atau segmen PLT; kedua, nama yang dilaporkan
-untuk setiap titik masuk harus sesuai dengan nama yang diselesaikan IDA pada alamat
-tersebut setelah penggantian nama oleh agen diterapkan; ketiga, setiap ringkasan
-semantik fungsi harus mencakup tepat satu entri per fungsi internal yang terfilter,
-tanpa entri yang hilang maupun berlebih.
+The main output of this stage is a structured readability-refinement
+report covering the binary's location, the starting point of analysis,
+a summary of program behavior, the list of changes, the declared
+types, the renamed symbols, and a semantic summary for each relevant
+internal function.
+Before completing, the agent must call the RE-stage validator to
+confirm that the returned report is consistent with the state of IDA
+Pro, particularly that the reported entry point and the function
+summary align with the internal functions that will be exported as the
+call graph in the next stage.
+Concretely, the validator checks three things.
+First, the entry-point address must be present in the set of internal
+functions filtered from IDA, and not in external functions, thunks, or
+PLT segments.
+Second, the reported name for each entry point must match the name IDA
+resolves at that address after the agent's renaming has been applied.
+Third, each function semantic summary must include exactly one entry
+per filtered internal function, with no missing or extra entries.
 
-\subsection{Ekspor Artefak Rekayasa Balik}
+\subsection{Reverse-Engineering Artifact Export}
 
-Setelah tahap pertama berhasil, sistem menjalankan ekspor artefak secara
-deterministik.
-Ekspor ini tidak mengandalkan agen LLM untuk menulis berkas secara bebas: kode Python
-pada pipeline memanggil IDA Pro MCP untuk mengambil graf fungsi, mengekspor
-dekompilasi fungsi internal, membangun graf panggilan, dan menulis ringkasan artefak.
-Pendekatan deterministik ini penting agar tahap berikutnya memperoleh masukan yang
-stabil dan tidak bergantung pada format keluaran percakapan agen yang dapat
-bervariasi.
+Once the first stage succeeds, the system runs the artifact export
+deterministically.
+The export does not depend on the LLM agent to write files freely;
+Python code in the pipeline calls IDA Pro MCP to fetch the function
+graph, export the internal-function decompilation, build the call
+graph, and write the artifact summary.
+This deterministic approach matters because the next stage needs
+stable input that does not depend on a varying agent conversation
+format.
 
-Graf panggilan yang diekspor memisahkan fungsi internal dari fungsi eksternal dan kode
-pendukung \textit{runtime}.
-Urutan fungsi mengutamakan titik awal analisis, lalu fungsi yang dapat dicapai dari
-titik tersebut, kemudian fungsi internal yang tidak tercapai langsung.
-Urutan ini menjadi daftar kerja awal bagi agen analisis kerentanan dan memungkinkan
-tahap kedua untuk fokus pada fungsi yang relevan terlebih dahulu.
-Agen analisis kerentanan tidak menerima seluruh dekompilasi sekaligus; sebaliknya,
-agen dapat meminta dekompilasi fungsi tambahan secara langsung melalui IDA Pro MCP
-sesuai kebutuhan analisis, sehingga ukuran konteks percakapan tidak bergantung pada
-jumlah total fungsi biner dan dapat dikontrol secara inkremental.
+The exported call graph separates internal functions from external
+functions and runtime support code.
+Function order places the analysis entry point first, then the
+functions reachable from it, and finally internal functions not
+reached directly.
+This ordering becomes the initial worklist for the vulnerability
+analysis agent and lets the second stage focus on relevant functions
+first.
+The vulnerability analysis agent does not receive the entire
+decompilation at once; it can request additional function
+decompilations through IDA Pro MCP as the analysis requires, so the
+conversation context size does not scale with the total number of
+functions in the binary and can be controlled incrementally.
 
-\subsection{Agen Analisis Kerentanan dan Rantai Serangan}
+\subsection{Vulnerability and Attack-Chain Analysis Agent}
 
-Agen analisis kerentanan adalah tahap kedua dalam pipeline.
-Gambar~\ref{fig:agent-vuln} merangkum permukaan alat, skema laporan
-kerentanan, dan batas tahap yang dijaga oleh agen ini.
-Permukaan alatnya meliputi pembaca artefak rekayasa balik tahap pertama, kemampuan
-navigasi dan inspeksi IDA Pro MCP, perintah Linux umum (seperti \texttt{file},
-\texttt{checksec}, \texttt{strings}), dan eksekusi kode ringan untuk menghitung
-\textit{offset} atau memeriksa mitigasi.
+The vulnerability analysis agent is the second stage in the pipeline.
+Figure~\ref{fig:agent-vuln} summarizes the tool surface, the
+vulnerability report schema, and the stage boundary that this agent
+maintains.
+Its tool surface includes a reader for the first stage's
+reverse-engineering artifacts, the IDA Pro MCP navigation and
+inspection capabilities, common Linux commands (such as \texttt{file},
+\texttt{checksec}, and \texttt{strings}), and lightweight code
+execution for computing offsets or checking mitigations.
 
 \begin{figure}[t]
 \centering
@@ -277,20 +297,20 @@ navigasi dan inspeksi IDA Pro MCP, perintah Linux umum (seperti \texttt{file},
         text width=7.4cm, inner sep=4pt}
 ]
 \node[section, fill=blue!10] (hdr) at (0,0) {%
-\textbf{Tahap 2 \,$\bullet$\, Vulnerability Attack Chain Agent}\\[1pt]
-\itshape Menurunkan hipotesis kerentanan dan rantai serangan dari artefak rekayasa balik yang stabil%
+\textbf{Stage 2 \,$\bullet$\, Vulnerability Attack Chain Agent}\\[1pt]
+\itshape Derives vulnerability hypotheses and the attack chain from a stable reverse-engineering artifact%
 };
 \node[section, fill=gray!10, below=0pt of hdr] (tools) {%
-\textbf{Alat (\textit{tool belt}):}\\
+\textbf{Tools (\textit{tool belt}):}\\
 \texttt{generic\_linux\_command} (\textit{file}, \textit{checksec}, \textit{strings}) \,$\bullet$\,
 \texttt{execute\_code}\\[2pt]
 \textbf{MCP server:} IDA Pro MCP \textit{(read-only)}\\
-\itshape (hanya navigasi dan inspeksi; tidak menerima \texttt{rename},
-komentar, atau penerapan tipe agar tahap~2 tidak mengubah keadaan
-basis data IDA yang sudah distabilkan tahap~1)%
+\itshape (navigation and inspection only; \texttt{rename}, commenting,
+and type application are not granted, so stage~2 does not modify the
+IDA database state stabilized by stage~1)%
 };
 \node[section, fill=yellow!18, below=0pt of tools] (schema) {%
-\textbf{Skema keluaran Pydantic} \texttt{VulnerabilityAttackChainReport}:\\[1pt]
+\textbf{Pydantic output schema} \texttt{VulnerabilityAttackChainReport}:\\[1pt]
 \texttt{identified\_vulnerabilities[]} \,$\cdot$\,
 \texttt{checksec\{arch,relro,canary,nx,pie\}} \,$\cdot$\,
 \texttt{seccomp\{detected,allowed[],blocked[]\}} \,$\cdot$\,
@@ -302,50 +322,53 @@ basis data IDA yang sudah distabilkan tahap~1)%
 \texttt{coverage}%
 };
 \node[section, fill=red!10, below=0pt of schema] (cannot) {%
-\textbf{Di luar batas tahap} (ditegakkan oleh permukaan alat, bukan oleh \textit{system prompt} saja):\\[1pt]
-{\color{red!60!black}\textbf{$\times$}}~menulis \textit{payload} akhir \quad
-{\color{red!60!black}\textbf{$\times$}}~mengidentifikasi gadget konkret \quad
-{\color{red!60!black}\textbf{$\times$}}~menghitung \textit{offset} presisi \quad
-{\color{red!60!black}\textbf{$\times$}}~menjalankan kode eksploitasi%
+\textbf{Out of stage scope} (enforced by the tool surface, not by the \textit{system prompt} alone):\\[1pt]
+{\color{red!60!black}\textbf{$\times$}}~writing the final payload \quad
+{\color{red!60!black}\textbf{$\times$}}~identifying concrete gadgets \quad
+{\color{red!60!black}\textbf{$\times$}}~computing precise offsets \quad
+{\color{red!60!black}\textbf{$\times$}}~executing exploit code%
 };
 \end{tikzpicture}
-\caption{Kartu agen tahap~2 (\textit{Vulnerability Attack Chain Agent}).
-Permukaan alat sengaja dibatasi pada inspeksi dan navigasi IDA Pro MCP
-(tanpa kemampuan modifikasi basis data) ditambah perintah Linux untuk
-\texttt{checksec}, \texttt{strings}, dan utilitas terkait. Tahap ini
-hanya menghasilkan hipotesis terstruktur---bukan kode eksploitasi---agar
-kegagalan tahap~3 selalu dapat ditelusuri kembali ke hipotesis yang
-salah klasifikasi atau ke ketidakcocokan antara hipotesis statis dan
-observasi \textit{runtime}.}
+\caption{Agent card for stage~2 (\textit{Vulnerability Attack Chain
+Agent}). The tool surface is deliberately restricted to IDA Pro MCP
+inspection and navigation (without database-modification
+capabilities), augmented by Linux commands for \texttt{checksec},
+\texttt{strings}, and related utilities. This stage produces only a
+structured hypothesis rather than exploit code, so a failure at
+stage~3 can always be traced back to a misclassified hypothesis or to
+a mismatch between the static hypothesis and runtime observations.}
 \label{fig:agent-vuln}
 \end{figure}
-Tugasnya adalah mengidentifikasi kerentanan, menilai dampak mitigasi seperti RELRO,
-NX, \textit{canary}, PIE, dan \textit{seccomp}, menurunkan \textit{primitive}
-eksploitasi, dan memilih satu rantai serangan yang paling masuk akal.
+The agent's task is to identify vulnerabilities, assess the impact of
+mitigations such as RELRO, NX, canary, PIE, and seccomp, derive
+exploitation primitives, and select the most plausible attack chain.
 
-Agen ini sengaja dibatasi pada tingkat strategi: ia tidak boleh menghasilkan
-\textit{payload} akhir, gadget konkret, \textit{offset} presisi, atau kode
-eksploitasi.
-Alat untuk menulis dan menjalankan eksploitasi sengaja tidak disertakan, sehingga
-batasan ini tidak hanya bersifat instruksional di dalam \textit{prompt}.
-Batasan ini menjaga agar tahap kedua fokus pada analisis sebab-akibat dan tidak
-mencampurkan pekerjaan eksploitasi \textit{runtime} yang menjadi tanggung jawab tahap
-ketiga.
-Keluaran tahap ini adalah laporan kerentanan terstruktur yang menjadi hipotesis awal
-bagi agen eksploitasi.
-Laporan tersebut juga mencatat cakupan fungsi yang telah ditinjau sehingga kegagalan
-tahap eksploitasi dapat ditelusuri kembali ke hipotesis tahap kedua apabila ada
-fungsi penting yang salah diklasifikasikan.
+The agent is deliberately restricted to the strategic level.
+It is not permitted to produce the final payload, concrete gadgets,
+precise offsets, or exploit code.
+Tools for writing and running exploits are deliberately absent, so the
+restriction is not merely instructional inside the prompt.
+The restriction keeps the second stage focused on causal analysis and
+prevents the runtime-exploitation work that belongs to the third stage
+from leaking in.
+The output of this stage is a structured vulnerability report that
+serves as the initial hypothesis for the exploitation agent.
+The report also records the set of functions that have been reviewed,
+so a failure at the exploitation stage can be traced back to the
+second-stage hypothesis when an important function has been
+misclassified.
 
-\subsection{Agen Eksploitasi dan Debugging}
+\subsection{Exploitation and Debugging Agent}
 
-Agen eksploitasi adalah tahap ketiga dalam pipeline.
-Gambar~\ref{fig:agent-exploit} merangkum permukaan alat, tiga mode kerja,
-skema keluaran, dan batas tahap yang dijaga oleh agen ini.
-Permukaan alatnya adalah artefak tahap sebelumnya, alat \textit{probe} proses,
-GDB MCP, pembuat kerangka eksploitasi berbasis \textit{pwntools}, dan \textit{runner}
-skrip eksploitasi---tidak lagi memuat alat modifikasi basis data IDA, sehingga
-agen ini bekerja pada eksekusi proses dan bukan pada representasi statis.
+The exploitation agent is the third stage in the pipeline.
+Figure~\ref{fig:agent-exploit} summarizes the tool surface, the three
+working modes, the output schema, and the stage boundary that this
+agent maintains.
+Its tool surface comprises the artifacts from the prior stages, a
+process probe tool, GDB MCP, a \textit{pwntools}-based exploit
+scaffold builder, and an exploit script runner; the surface no longer
+contains any IDA database modification capability, so this agent
+operates on process execution rather than on static representation.
 
 \begin{figure}[t]
 \centering
@@ -357,41 +380,42 @@ agen ini bekerja pada eksekusi proses dan bukan pada representasi statis.
         text width=2.35cm, inner sep=3pt, font=\tiny}
 ]
 \node[section, fill=blue!10] (hdr) at (0,0) {%
-\textbf{Tahap 3 \,$\bullet$\, Pwn Exploiter Agent}\\[1pt]
-\itshape Memvalidasi hipotesis tahap~2 dengan bukti \textit{runtime} dan menghasilkan eksploitasi kanonik%
+\textbf{Stage 3 \,$\bullet$\, Pwn Exploiter Agent}\\[1pt]
+\itshape Validates the stage~2 hypothesis with runtime evidence and produces the canonical exploit%
 };
 \node[section, fill=gray!10, below=0pt of hdr] (tools) {%
-\textbf{Alat (\textit{tool belt}):}\\
+\textbf{Tools (\textit{tool belt}):}\\
 \texttt{generic\_linux\_command} \,$\bullet$\,
 \texttt{probe\_start} \,$\bullet$\,
 \texttt{probe\_interact}\\
 \texttt{exploit\_generate\_scaffold} \,$\bullet$\,
 \texttt{exploit\_run}\\[2pt]
-\textbf{MCP server:} GDB MCP \itshape (sesi debug, \textit{breakpoint},
-register, \textit{backtrace}, evaluasi ekspresi melalui GDB/MI)\\[2pt]
-\textbf{Pembersihan:} \texttt{terminate\_active\_probe\_session()}
-dipanggil otomatis oleh \textit{agent hooks} pada \texttt{on\_start}/\texttt{on\_end}
-agar sesi probe tidak bocor antar pemanggilan%
+\textbf{MCP server:} GDB MCP \itshape (debug sessions, breakpoints,
+registers, backtraces, and expression evaluation through GDB/MI)\\[2pt]
+\textbf{Cleanup:} \texttt{terminate\_active\_probe\_session()} is
+invoked automatically by \textit{agent hooks} at
+\texttt{on\_start}/\texttt{on\_end} so probe sessions do not leak
+across invocations%
 };
 \node[section, fill=orange!10, below=0pt of tools] (modes) {%
-\textbf{Tiga mode kerja terpisah:}\\[2pt]
+\textbf{Three separated working modes:}\\[2pt]
 \begin{tikzpicture}[font=\tiny]
 \node[modepanel, fill=orange!15] (mp) {%
 \textbf{Probe mode}\\
-mempelajari \textit{prompt}, menu, model interaksi target\\
+studies the prompt, menu, and interaction model of the target\\
 $\rightarrow$ probe tools};
 \node[modepanel, fill=orange!15, right=2pt of mp] (md) {%
 \textbf{Debug mode}\\
-menjawab pertanyaan eksploitasi konkret (RIP, \textit{leak}, \textit{crash})\\
+answers concrete exploitation questions (RIP, \textit{leak}, \textit{crash})\\
 $\rightarrow$ GDB MCP};
 \node[modepanel, fill=orange!15, right=2pt of md] (mr) {%
 \textbf{Exploit-run}\\
-menjalankan skrip eksploitasi kanonik terhadap target\\
+runs the canonical exploit script against the target\\
 $\rightarrow$ \texttt{exploit\_run}};
 \end{tikzpicture}%
 };
 \node[section, fill=yellow!18, below=0pt of modes] (schema) {%
-\textbf{Skema keluaran ke orkestrator} \texttt{Stage3FinalResult}:\\[1pt]
+\textbf{Output schema to the orchestrator} \texttt{Stage3FinalResult}:\\[1pt]
 \texttt{status}$\in$\{success,partial,failed\} \,$\cdot$\,
 \texttt{summary} \,$\cdot$\,
 \texttt{solve\_script\_path} \,$\cdot$\,
@@ -399,96 +423,108 @@ $\rightarrow$ \texttt{exploit\_run}};
 \texttt{writeup\_path} \,$\cdot$\,
 \texttt{flag\_output\_path?} \,$\cdot$\,
 \texttt{consistency\_verified}\\[2pt]
-\textbf{Artefak fisik yang divalidasi:} \texttt{solve.py},
-\texttt{exploit\_report.json} (skema \texttt{ExploitReport} yang lebih kaya:
-\texttt{stage2\_hypothesis}, \texttt{stage3\_assessment},
+\textbf{Validated physical artifacts:} \texttt{solve.py},
+\texttt{exploit\_report.json} (the richer \texttt{ExploitReport}
+schema: \texttt{stage2\_hypothesis}, \texttt{stage3\_assessment},
 \texttt{target\_analysis}, \texttt{exploit\_strategy},
 \texttt{execution\_result}, \texttt{consistency\_check}),
-\texttt{writeup.md}, \texttt{flag\_output.txt} \textit{(hanya bila} status=success\textit{)}%
+\texttt{writeup.md}, \texttt{flag\_output.txt} \textit{(only when} status=success\textit{)}%
 };
 \node[section, fill=red!10, below=0pt of schema] (cannot) {%
-\textbf{Di luar batas tahap}:\\[1pt]
-{\color{red!60!black}\textbf{$\times$}}~mengubah \texttt{vulnerability\_report.json}
-milik tahap~2 \textit{(kebijakan satu arah)} \quad
-{\color{red!60!black}\textbf{$\times$}}~memodifikasi basis data IDA \textit{(IDA Pro MCP tidak terhubung)} \quad
-{\color{red!60!black}\textbf{$\times$}}~mendeklarasikan \textit{success} tanpa
-\texttt{flag\_output.txt} yang valid%
+\textbf{Out of stage scope}:\\[1pt]
+{\color{red!60!black}\textbf{$\times$}}~editing \texttt{vulnerability\_report.json}
+owned by stage~2 \textit{(one-way policy)} \quad
+{\color{red!60!black}\textbf{$\times$}}~modifying the IDA database \textit{(IDA Pro MCP is not attached)} \quad
+{\color{red!60!black}\textbf{$\times$}}~declaring \textit{success} without a valid
+\texttt{flag\_output.txt}%
 };
 \end{tikzpicture}
-\caption{Kartu agen tahap~3 (\textit{Pwn Exploiter Agent}).
-Permukaan alat berfokus pada eksekusi proses: \textit{probe}, GDB MCP,
-pembuat kerangka, dan \textit{runner} eksploitasi. IDA Pro MCP sengaja
-tidak terhubung agar tahap ini tidak dapat memodifikasi basis data
-yang sudah distabilkan tahap~1. Tiga mode kerja terpisah---\textit{probe},
-\textit{debug}, dan \textit{exploit-run}---mencegah agen mencampurkan
-eksplorasi interaksi, validasi \textit{debugger}, dan pengujian
-eksploitasi akhir dalam satu sesi yang tidak terstruktur. Skema keluaran
-\texttt{Stage3FinalResult} hanya memuat referensi artefak; bukti
-keberhasilan ditegakkan oleh \textit{wrapper} orchestrator yang
-memvalidasi keberadaan dan konsistensi artefak fisik termasuk
-\texttt{flag\_output.txt}.}
+\caption{Agent card for stage~3 (\textit{Pwn Exploiter Agent}). The
+tool surface focuses on process execution: probe, GDB MCP, the
+scaffold builder, and the exploit runner. IDA Pro MCP is deliberately
+not attached, so this stage cannot modify the database stabilized by
+stage~1. Three separated working modes (\textit{probe},
+\textit{debug}, and \textit{exploit-run}) prevent the agent from
+mixing interaction exploration, debugger validation, and final
+exploit testing in one unstructured session. The
+\texttt{Stage3FinalResult} schema only carries artifact references;
+evidence of success is enforced by the orchestrator wrapper, which
+validates the presence and consistency of the physical artifacts,
+including \texttt{flag\_output.txt}.}
 \label{fig:agent-exploit}
 \end{figure}
-Agen ini menerima artefak rekayasa balik dan laporan kerentanan, lalu memvalidasi
-apakah hipotesis tahap kedua terbukti ketika program dijalankan.
-Jika hipotesis tidak sesuai dengan bukti \textit{runtime}, agen boleh melakukan
-\textit{pivot} dalam batas tahap ketiga---misalnya merevisi \textit{payload} atau
-mengganti strategi eksploitasi---tetapi harus mencatat penyimpangan tersebut pada
-\texttt{exploit\_report.json}, bukan menyembunyikannya di balik narasi keberhasilan.
-Kebijakan satu arah berarti agen eksploitasi tidak dapat mengubah
-\texttt{vulnerability\_report.json} milik tahap kedua; penyimpangan antara hipotesis
-tahap kedua dan observasi \textit{runtime} dicatat sebagai rekam jejak yang dapat
-diperiksa, bukan sebagai justifikasi untuk menimpa laporan sebelumnya.
-Desain ini memisahkan iterasi dalam tahap (\textit{within-stage pivot}) dari revisi
-lintas tahap yang akan mengaburkan asal-usul hipotesis.
+The agent receives the reverse-engineering artifacts and the
+vulnerability report and then validates whether the second-stage
+hypothesis holds when the program is run.
+When the hypothesis does not match runtime evidence, the agent may
+pivot within the third stage, for example by revising the payload or
+changing the exploitation strategy, but the deviation must be recorded
+in \texttt{exploit\_report.json} rather than hidden behind a success
+narrative.
+The one-way policy means the exploitation agent cannot edit
+\texttt{vulnerability\_report.json} owned by the second stage; any
+divergence between the second-stage hypothesis and runtime observation
+is recorded as an inspectable trail rather than treated as
+justification for overwriting the earlier report.
+This design separates within-stage iteration (a \textit{within-stage
+pivot}) from cross-stage revision, which would obscure the origin of
+the hypothesis.
 
-Agen eksploitasi bekerja melalui tiga mode yang dipisahkan secara eksplisit.
-\textit{Probe mode} digunakan untuk mempelajari \textit{prompt}, menu, dan model
-interaksi proses target sebelum asumsi lebih lanjut dibuat.
-\textit{Debug mode} digunakan untuk menjawab pertanyaan eksploitasi yang konkret,
-seperti apakah \textit{payload} mencapai \textit{saved return address}, apakah
-\textit{crash} terjadi sebelum kendali RIP, atau apakah \textit{leak} sesuai dengan
-basis libc yang diasumsikan.
-\textit{Exploit-run mode} digunakan untuk menjalankan skrip eksploitasi kanonik
-terhadap target.
-Pemisahan mode ini mencegah agen mencampur eksplorasi interaksi, validasi
-\textit{debugger}, dan pengujian eksploitasi akhir dalam satu sesi yang tidak
-terstruktur.
-Pada \textit{debug mode}, agen diwajibkan memulai dari pertanyaan eksploitasi yang
-spesifik sehingga GDB digunakan untuk menjawab ketidakpastian tertentu, bukan sebagai
-eksplorasi bebas tanpa tujuan.
+The exploitation agent works through three modes that are kept
+explicitly separate.
+\textit{Probe mode} is used to study the target's prompt, menu, and
+interaction model before further assumptions are made.
+\textit{Debug mode} is used to answer concrete exploitation questions,
+such as whether the payload reaches the saved return address, whether
+the crash occurs before RIP control, or whether the leak matches the
+assumed libc base.
+\textit{Exploit-run mode} is used to execute the canonical exploit
+script against the target.
+This separation prevents the agent from mixing interaction
+exploration, debugger validation, and final exploit testing in a
+single unstructured session.
+In \textit{debug mode}, the agent must start from a specific
+exploitation question, so GDB is used to resolve particular
+uncertainties rather than to roam without purpose.
 
-\subsection{Validasi Artefak Eksploitasi}
+\subsection{Exploitation Artifact Validation}
 
-Tabel~\ref{tab:pwn-artifact-contract} sudah merinci artefak yang harus dihasilkan
-tahap ketiga; bagian ini menjelaskan bagaimana kontrak tersebut ditegakkan.
-\path{flag_output.txt} hanya dibuat ketika \textit{flag} benar-benar diperoleh dari
-eksekusi, sementara \path{exploit_report.json} diwajibkan untuk menghubungkan
-hipotesis tahap kedua dengan bukti \textit{runtime} tahap ketiga, hasil eksekusi,
-dan konsistensi artefak.
+Table~\ref{tab:pwn-artifact-contract} already lists the artifacts that
+the third stage must produce; this subsection describes how the
+contract is enforced.
+\texttt{flag\_output.txt} is created only when the flag has actually
+been obtained from execution, while \texttt{exploit\_report.json} is
+required so that the second-stage hypothesis is linked to the
+third-stage runtime evidence, the execution result, and artifact
+consistency.
 
-Penegakan tersebut dilakukan oleh \textit{wrapper} tahap ketiga pada orchestrator.
-\textit{Wrapper} memeriksa keberadaan skrip eksploitasi, laporan validasi, dan
-penjelasan eksploitasi, lalu memvalidasi konsistensi status antara keluaran akhir
-agen dan isi laporan eksploitasi.
-Dengan demikian, keberhasilan tahap eksploitasi tidak hanya bergantung pada klaim
-teks agen, tetapi juga pada artefak yang benar-benar ditulis dan konsisten satu
-sama lain.
+The enforcement is carried out by the third-stage wrapper at the
+orchestrator.
+The wrapper checks for the presence of the exploit script, the
+validation report, and the exploitation writeup, and then validates
+status consistency between the agent's final result and the contents
+of the exploitation report.
+With this in place, success at the exploitation stage does not rest on
+the agent's text claims alone but also on artifacts that are actually
+written and mutually consistent.
 
-\subsection{Alasan Spesialisasi Agen}
+\subsection{Rationale for Agent Specialization}
 
-Spesialisasi agen merupakan keputusan rancangan utama dalam penelitian ini.
-Setiap agen diberi \textit{system prompt}, alat, dan kontrak keluaran yang sesuai
-dengan tugasnya: agen perbaikan keterbacaan fokus pada kualitas \textit{pseudocode},
-agen analisis fokus pada kerentanan dan mitigasi, sedangkan agen eksploitasi fokus
-pada bukti \textit{runtime} dan implementasi eksploitasi.
+Agent specialization is the central design decision in this work.
+Each agent is given a system prompt, a tool surface, and an output
+contract matched to its task: the readability-refinement agent focuses
+on pseudocode quality, the analysis agent focuses on vulnerabilities
+and mitigations, and the exploitation agent focuses on runtime
+evidence and exploit implementation.
 
-Pendekatan ini mengurangi kemungkinan agen teralihkan ke pekerjaan yang bukan
-tanggung jawabnya.
-Selain itu, artefak antar tahap membuat pipeline lebih mudah diaudit: jika eksploitasi
-gagal, peneliti dapat menelusuri apakah kesalahan berasal dari dekompilasi yang kurang
-jelas, analisis kerentanan yang keliru, atau validasi \textit{runtime} yang tidak
-cukup kuat.
-Kontribusi rancangan ini bukan klaim bahwa multi-agen selalu lebih baik dari agen
-tunggal, melainkan bahwa pwn memiliki tahapan alami dengan standar bukti yang berbeda
-sehingga pemisahan konteks bukan sekadar optimasi---melainkan persyaratan arsitektural.
+This approach reduces the likelihood that an agent will drift into
+work that is not its responsibility.
+The inter-stage artifacts also make the pipeline easier to audit; when
+an exploit fails, the researcher can investigate whether the cause was
+unclear decompilation, a mistaken vulnerability analysis, or
+insufficient runtime validation.
+The contribution of this design is not the claim that multi-agent
+systems are always better than a single agent; it is the claim that
+\textit{pwn} has natural stages with distinct evidence standards, so
+context separation is not merely an optimization but an architectural
+requirement.

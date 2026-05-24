@@ -1,33 +1,36 @@
-\section{Strategi Evaluasi}
+\section{Evaluation Strategy}
 \label{sec:evaluasi}
 
-Bagian ini menjelaskan rancangan evaluasi yang akan digunakan untuk menilai apakah
-keputusan desain Pwn-Agent benar-benar membantu penyelesaian pwn.
-Seluruh uraian pada bagian ini adalah strategi evaluasi yang direncanakan, bukan
-laporan hasil.
-Penelitian tidak mengklaim peningkatan tingkat penyelesaian sebelum eksperimen
-dijalankan dan data dikumpulkan.
+The evaluation will judge whether Pwn-Agent's design decisions actually
+help solve \textit{pwn} challenges.
+Everything reported below is planned strategy rather than a record of
+results; the work makes no claim of improved solve rate until the
+experiments are run and the data are collected.
 
-Evaluasi dirancang sebagai studi ablasi terhadap tiga konfigurasi.
-Konfigurasi pertama adalah \textit{baseline} agen tunggal yang menerima tantangan dan
-mencoba menyelesaikannya dalam satu konteks.
-Konfigurasi kedua adalah pipeline tanpa tahap perbaikan keterbacaan, sehingga agen
-analisis dan eksploitasi bekerja dari dekompilasi mentah atau artefak yang hanya
-diproses minimal.
-Konfigurasi ketiga adalah pipeline Pwn-Agent lengkap dengan perbaikan keterbacaan,
-laporan kerentanan terstruktur, dan validasi eksploitasi berbasis \textit{runtime}.
-Perbandingan tiga konfigurasi ini dirancang agar kontribusi keterbacaan dan pemisahan
-konteks tidak tercampur dengan pengaruh model atau alat lain.
+The evaluation is structured as an ablation study over three
+configurations.
+The first configuration is a single-agent baseline that receives the
+challenge and attempts to solve it within a single conversation
+context.
+The second is the pipeline without the readability stage, so that the
+analysis and exploitation agents work from raw decompilation or from
+artifacts that have only been processed minimally.
+The third is the full Pwn-Agent pipeline with readability refinement,
+a structured vulnerability report, and runtime-grounded exploit
+validation.
+The comparison across these three configurations is set up so that
+the contributions of readability and of context separation can be
+isolated from the effects of the underlying model or other tools.
 
-Metrik yang perlu dikumpulkan meliputi tingkat penyelesaian, kemajuan parsial,
-ketepatan identifikasi kerentanan, ketepatan pemilihan rantai serangan, konsistensi
-artefak, jumlah iterasi \textit{probe} atau \textit{debugging} yang bersifat buta, dan
-penggunaan token.
-Untuk kasus gagal, analisis kualitatif perlu mengklasifikasikan apakah kegagalan
-berasal dari keterbacaan dekompilasi yang buruk, identifikasi kerentanan yang keliru,
-rantai serangan yang salah, \textit{bug} pada kode eksploitasi, penggunaan
-\textit{debugger} yang tidak tepat, perbedaan lingkungan, atau keterbatasan model dan
-alat.
-Klasifikasi tersebut penting karena tujuan Pwn-Agent bukan hanya menghasilkan status
-berhasil atau gagal, tetapi juga membuat sumber kegagalan lebih mudah didiagnosis
-dan diatasi.
+The metrics to be collected include the solve rate, partial progress,
+vulnerability-identification accuracy, attack-chain selection accuracy,
+artifact consistency, the number of blind probe or debugging
+iterations, and token usage.
+For failure cases, qualitative analysis is needed to classify whether
+the failure stems from poor decompilation readability, a mistaken
+vulnerability identification, the wrong attack chain, a bug in the
+exploit code, misuse of the debugger, an environment mismatch, or
+model and tool limitations.
+This classification matters because the goal of Pwn-Agent is not
+merely to produce a success/fail verdict but to make the source of
+any failure easier to diagnose and address.
